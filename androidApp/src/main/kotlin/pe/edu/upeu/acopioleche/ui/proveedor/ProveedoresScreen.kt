@@ -43,6 +43,7 @@ import pe.edu.upeu.acopioleche.di.ServiceLocator
 import pe.edu.upeu.acopioleche.domain.model.CalificacionProveedor
 import pe.edu.upeu.acopioleche.domain.model.Proveedor
 import pe.edu.upeu.acopioleche.domain.model.Sector
+import pe.edu.upeu.acopioleche.domain.service.GeneradorId
 import pe.edu.upeu.acopioleche.presentation.core.UiState
 import pe.edu.upeu.acopioleche.presentation.proveedor.ProveedorConEntregas
 import pe.edu.upeu.acopioleche.presentation.proveedor.ProveedoresUiState
@@ -55,7 +56,6 @@ import pe.edu.upeu.acopioleche.ui.theme.FondoPantalla
 import pe.edu.upeu.acopioleche.ui.theme.RojoAlerta
 import pe.edu.upeu.acopioleche.ui.theme.TextoSecundario
 import pe.edu.upeu.acopioleche.ui.theme.VerdeOscuro
-import kotlin.time.Clock
 
 @Composable
 fun ProveedoresScreen() {
@@ -272,7 +272,7 @@ private fun ProveedorFormDialog(
                         return@Button
                     }
                     val vacas = numeroVacasTexto.toIntOrNull() ?: 1
-                    val idGenerado = proveedor?.id ?: "P-${Clock.System.now().toEpochMilliseconds().toString().takeLast(4)}"
+                    val idGenerado = proveedor?.id ?: GeneradorId.nuevo()
                     val objeto = Proveedor(
                         id = idGenerado,
                         nombre = nombre.trim(),
