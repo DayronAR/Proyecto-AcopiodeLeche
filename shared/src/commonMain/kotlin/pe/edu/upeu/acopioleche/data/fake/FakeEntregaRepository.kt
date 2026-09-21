@@ -21,6 +21,7 @@ import pe.edu.upeu.acopioleche.domain.repository.EntregaRepository
 class FakeEntregaRepository : EntregaRepository {
 
     private val pendientesIds = mutableSetOf("E-1042", "E-1041")
+    private val erroresDeSincronizacion = mutableMapOf<String, String>()
 
     private val _entregas: MutableStateFlow<List<Entrega>> = MutableStateFlow(seed())
 
@@ -33,8 +34,11 @@ class FakeEntregaRepository : EntregaRepository {
 
     override fun observarTodasLasEntregas(): Flow<List<Entrega>> = entregas
 
+    // Excluye las que tienen error de sincronización, igual que SqlEntregaRepository.selectPendientes.
     override fun observarPendientesDeSincronizar(): Flow<List<Entrega>> =
-        entregas.map { lista -> lista.filter { entrega -> pendientesIds.contains(entrega.id) } }
+        entregas.map { lista ->
+            lista.filter { entrega -> pendientesIds.contains(entrega.id) && !erroresDeSincronizacion.containsKey(entrega.id) }
+        }
 
     // Datos de ejemplo fijos: aún no existe historial persistido de varios días (ver
     // docs/modelo-dominio.md, sección "Decisiones de alcance").
@@ -43,6 +47,7 @@ class FakeEntregaRepository : EntregaRepository {
 
     override suspend fun registrar(entrega: Entrega) {
         pendientesIds += entrega.id
+        erroresDeSincronizacion -= entrega.id
         val existe = _entregas.value.any { it.id == entrega.id }
         if (existe) {
             _entregas.value = _entregas.value.map { if (it.id == entrega.id) entrega else it }
@@ -55,6 +60,7 @@ class FakeEntregaRepository : EntregaRepository {
 
     override suspend fun eliminar(id: String) {
         pendientesIds -= id
+        erroresDeSincronizacion -= id
         _entregas.value = _entregas.value.filter { it.id != id }
     }
 
@@ -64,6 +70,22 @@ class FakeEntregaRepository : EntregaRepository {
         pendientesIds.clear()
         _entregas.value = _entregas.value.map { entrega -> entrega.copy(estado = EstadoEntrega.Aceptada) }
         return enviados
+    }
+
+    override suspend fun marcarSincronizada(id: String) {
+        pendientesIds -= id
+        erroresDeSincronizacion -= id
+        _entregas.value = _entregas.value.map { entrega ->
+            if (entrega.id == id && entrega.estado is EstadoEntrega.Pendiente) entrega.copy(estado = EstadoEntrega.Aceptada) else entrega
+        }
+    }
+
+    override suspend fun marcarErrorSincronizacion(id: String, motivo: String) {
+        erroresDeSincronizacion[id] = motivo
+    }
+
+    override suspend fun reintentarSincronizacion(id: String) {
+        erroresDeSincronizacion -= id
     }
 
     fun estaPendiente(entregaId: String): Boolean = pendientesIds.contains(entregaId)

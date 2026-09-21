@@ -1,0 +1,11 @@
+-- Migración v4 -> v5. Agrega EntregaEntity.errorSincronizacion: motivo del último intento de
+-- sincronización rechazado por el backend con un error de cliente (4xx: validación, conflicto,
+-- FK) — ver EntregaSyncManager. NULL para todas las filas existentes (nunca hubo sincronización
+-- real de Entrega contra un backend antes de esta migración, así que no hay ningún error previo
+-- que reconstruir).
+--
+-- Este archivo es NUEVO -- no se edita 1.sqm/2.sqm/3.sqm. Ver la advertencia en esos archivos
+-- sobre por qué editar un .sqm ya publicado rompe la detección de versión en dispositivos que ya
+-- llegaron a esa versión de esquema.
+
+ALTER TABLE EntregaEntity ADD COLUMN errorSincronizacion TEXT;

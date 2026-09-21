@@ -21,7 +21,11 @@ CREATE TABLE EntregaEntity (
     volumenPlantaLitros REAL,
     estadoMotivoTexto TEXT,
     estadoCanceladaPor TEXT,
-    estadoFechaHoraCancelacion TEXT
+    estadoFechaHoraCancelacion TEXT,
+    -- Motivo del último intento de sincronización rechazado por el backend con un error de
+    -- cliente (4xx: validación, conflicto, FK) — ver EntregaSyncManager. NULL mientras no haya
+    -- ningún error, o después de limpiarlo (editar la entrega o reintentar explícitamente).
+    errorSincronizacion TEXT
 );
 
 selectDeFecha:
@@ -30,8 +34,13 @@ SELECT * FROM EntregaEntity WHERE fecha = ? ORDER BY id DESC;
 selectTodas:
 SELECT * FROM EntregaEntity ORDER BY fecha DESC, id DESC;
 
+-- Excluye a propósito las que ya tienen errorSincronizacion: reintentarlas tal cual sin que nada
+-- cambie repetiría el mismo error del servidor para siempre (ver EntregaSyncManager).
 selectPendientes:
-SELECT * FROM EntregaEntity WHERE sincronizada = 0 ORDER BY id DESC;
+SELECT * FROM EntregaEntity WHERE sincronizada = 0 AND errorSincronizacion IS NULL ORDER BY id DESC;
+
+selectConErrorDeSincronizacion:
+SELECT * FROM EntregaEntity WHERE errorSincronizacion IS NOT NULL ORDER BY id DESC;
 
 selectPorProveedor:
 SELECT * FROM EntregaEntity WHERE proveedorId = ? ORDER BY fecha DESC, id DESC;
@@ -39,9 +48,12 @@ SELECT * FROM EntregaEntity WHERE proveedorId = ? ORDER BY fecha DESC, id DESC;
 selectPorId:
 SELECT * FROM EntregaEntity WHERE id = ?;
 
+-- errorSincronizacion siempre se escribe NULL acá: cualquier escritura normal (alta/edición,
+-- ver SqlEntregaRepository.registrar) limpia un error de sincronización previo, porque implica
+-- que la entrega ya no es exactamente la misma que el servidor rechazó.
 insertar:
-INSERT OR REPLACE INTO EntregaEntity(id, proveedorId, acopiadorId, centroAcopioId, fecha, turno, volumenLitros, cantidadPorongos, estadoTipo, estadoMotivoRechazo, estadoTransportistaId, estadoHoraSalida, estadoLiquidacionId, sincronizada, volumenPlantaLitros, estadoMotivoTexto, estadoCanceladaPor, estadoFechaHoraCancelacion)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO EntregaEntity(id, proveedorId, acopiadorId, centroAcopioId, fecha, turno, volumenLitros, cantidadPorongos, estadoTipo, estadoMotivoRechazo, estadoTransportistaId, estadoHoraSalida, estadoLiquidacionId, sincronizada, volumenPlantaLitros, estadoMotivoTexto, estadoCanceladaPor, estadoFechaHoraCancelacion, errorSincronizacion)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL);
 
 eliminar:
 DELETE FROM EntregaEntity WHERE id = ?;
@@ -53,6 +65,22 @@ UPDATE EntregaEntity SET estadoTipo = 'ACEPTADA' WHERE sincronizada = 0 AND esta
 
 marcarTodoSincronizado:
 UPDATE EntregaEntity SET sincronizada = 1 WHERE sincronizada = 0;
+
+-- Mismo criterio que aceptarPendientes/marcarTodoSincronizado (arriba) pero para una sola fila,
+-- disparado por confirmación real del servidor (ver EntregaSyncManager.marcarSincronizada) en
+-- vez del simulador local. aceptarSiPendiente debe ejecutarse ANTES que marcarUnaSincronizada en
+-- la misma transacción, mismo motivo que arriba.
+aceptarSiPendiente:
+UPDATE EntregaEntity SET estadoTipo = 'ACEPTADA' WHERE id = ? AND estadoTipo = 'PENDIENTE';
+
+marcarUnaSincronizada:
+UPDATE EntregaEntity SET sincronizada = 1, errorSincronizacion = NULL WHERE id = ?;
+
+marcarErrorSincronizacion:
+UPDATE EntregaEntity SET errorSincronizacion = ? WHERE id = ?;
+
+limpiarErrorSincronizacion:
+UPDATE EntregaEntity SET errorSincronizacion = NULL WHERE id = ?;
 
 contarFilas:
 SELECT COUNT(*) FROM EntregaEntity;

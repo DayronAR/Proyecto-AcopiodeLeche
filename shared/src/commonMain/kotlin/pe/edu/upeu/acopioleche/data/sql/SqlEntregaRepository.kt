@@ -87,6 +87,21 @@ class SqlEntregaRepository(
         return pendientes
     }
 
+    override suspend fun marcarSincronizada(id: String) {
+        database.transaction {
+            queries.aceptarSiPendiente(id)
+            queries.marcarUnaSincronizada(id)
+        }
+    }
+
+    override suspend fun marcarErrorSincronizacion(id: String, motivo: String) {
+        queries.marcarErrorSincronizacion(errorSincronizacion = motivo, id = id)
+    }
+
+    override suspend fun reintentarSincronizacion(id: String) {
+        queries.limpiarErrorSincronizacion(id)
+    }
+
     private fun insertar(entrega: Entrega, sincronizada: Boolean) {
         val cols = entrega.estado.aColumnas()
         queries.insertar(
