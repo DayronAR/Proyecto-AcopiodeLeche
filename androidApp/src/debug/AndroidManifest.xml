@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      SOLO DEBUG — se fusiona únicamente en builds debug (ver src/debug/res/xml/
+      network_security_config.xml). El manifest de release (src/main, sin overrides propios) no
+      declara networkSecurityConfig ni cleartext: hereda el bloqueo por defecto de Android 9+.
+    -->
+    <application android:networkSecurityConfig="@xml/network_security_config" />
+
+</manifest>
