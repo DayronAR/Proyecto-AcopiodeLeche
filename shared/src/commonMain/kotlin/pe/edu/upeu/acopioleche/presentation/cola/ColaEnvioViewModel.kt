@@ -61,6 +61,18 @@ class ColaEnvioViewModel(
         if (enLinea) onSincronizarClick()
     }
 
+    /**
+     * Limpia el error de sincronización de una entrega puntual (ver
+     * [EntregaRepository.reintentarSincronizacion]) sin editarla — vuelve a
+     * `observarPendientesDeSincronizar()` y el próximo ciclo (manual o automático) la reintenta.
+     * No dispara sincronización por su cuenta: el usuario sigue usando "Sincronizar" para eso.
+     */
+    fun onReintentarClick(id: String) {
+        scope.launch {
+            entregaRepository.reintentarSincronizacion(id)
+        }
+    }
+
     fun onSincronizarClick() {
         if (!_uiState.value.enLinea) {
             _uiState.value = _uiState.value.copy(ultimoMensaje = "Sin conexión: la cola se enviará automáticamente")

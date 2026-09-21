@@ -86,6 +86,26 @@ class ColaEnvioViewModelTest {
     }
 
     @Test
+    fun `onReintentarClick limpia el error y la fila vuelve a pendiente sin error, lista para el proximo ciclo`() = runBlocking {
+        val entregaRepo = FakeEntregaRepository()
+        entregaRepo.registrar(entrega("E-ERR"))
+        entregaRepo.marcarErrorSincronizacion("E-ERR", "El centro de acopio no existe")
+
+        val viewModel = ColaEnvioViewModel(
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            entregaRepository = entregaRepo,
+            proveedorRepository = FakeProveedorRepository(),
+            syncCoordinator = SyncCoordinator(sincronizadores = emptyList()),
+        )
+
+        viewModel.onReintentarClick("E-ERR")
+
+        val fila = viewModel.uiState.value.outbox.single { it.id == "E-ERR" }
+        assertEquals(null, fila.motivoError)
+        assertEquals(false, fila.sincronizada, "vuelve a pendiente, no se marca sincronizada por reintentar")
+    }
+
+    @Test
     fun `onSincronizarClick suma los enviados de todos los sincronizadores, sin caso especial para Entrega`() = runBlocking {
         val entregaRepo = FakeEntregaRepository()
         entregaRepo.registrar(entrega("E-1"))
