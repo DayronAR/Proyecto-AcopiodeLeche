@@ -10,3 +10,8 @@
 # - Celular físico en la misma red Wi-Fi que tu PC: la IP LAN de tu PC (ej. 192.168.1.23) — la
 #   ves con "ipconfig" (Windows) en la sección de tu adaptador Wi-Fi ("Dirección IPv4").
 dev.server.host=10.0.2.2
+
+# Override opcional, solo debug: URL completa (con esquema y ruta) que reemplaza a la de arriba
+# tal cual, sin recomponerla — para un túnel (Cloudflare, ngrok, etc.) cuando el celular no está
+# en la misma LAN que el backend. Si no se define esta clave, se usa dev.server.host como siempre.
+# dev.api.url=https://xxx.trycloudflare.com/api

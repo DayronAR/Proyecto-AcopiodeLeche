@@ -3,16 +3,19 @@ package pe.edu.upeu.acopioleche
 import pe.edu.upeu.acopioleche.presentation.core.AppLogger
 
 /**
- * Resuelve la URL base del backend para Android. Debug: `http://<DEV_SERVER_HOST>:8000/api`,
- * host propio de cada equipo (ver `local.properties.example` y `androidApp/build.gradle.kts`).
- * Release: exige una URL HTTPS fijada en build time (`RELEASE_API_BASE_URL`) — si falta o no es
- * HTTPS, NO cae al host de desarrollo (ni siquiera existiría fuera de la red de quien compiló el
- * build): la app arranca igual (es offline-first, la sincronización es una mejora, no un
- * requisito) pero cualquier intento de red falla rápido y de forma reconocible.
+ * Resuelve la URL base del backend para Android. Debug: si `local.properties` trae
+ * `dev.api.url` (URL completa, con esquema y ruta — típicamente un túnel tipo Cloudflare/ngrok
+ * para probar desde un celular fuera de la LAN), se usa tal cual, sin recomponerla; si no,
+ * mantiene el comportamiento de siempre, `http://<DEV_SERVER_HOST>:8000/api` con el host propio
+ * de cada equipo (ver `local.properties.example` y `androidApp/build.gradle.kts`). Release:
+ * exige una URL HTTPS fijada en build time (`RELEASE_API_BASE_URL`) — si falta o no es HTTPS, NO
+ * cae al host de desarrollo (ni siquiera existiría fuera de la red de quien compiló el build): la
+ * app arranca igual (es offline-first, la sincronización es una mejora, no un requisito) pero
+ * cualquier intento de red falla rápido y de forma reconocible.
  */
 internal fun resolverBaseUrlBackend(): String =
     if (BuildConfig.DEBUG) {
-        "http://${BuildConfig.DEV_SERVER_HOST}:8000/api"
+        BuildConfig.DEV_API_URL.ifBlank { "http://${BuildConfig.DEV_SERVER_HOST}:8000/api" }
     } else {
         val url = BuildConfig.RELEASE_API_BASE_URL
         if (url.isBlank() || !url.startsWith("https://")) {
