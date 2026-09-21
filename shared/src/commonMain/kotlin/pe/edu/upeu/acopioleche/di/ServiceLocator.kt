@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import pe.edu.upeu.acopioleche.data.remote.HttpClientFactory
+import pe.edu.upeu.acopioleche.data.remote.NetworkConfig
 import pe.edu.upeu.acopioleche.data.remote.api.ProveedorApi
 import pe.edu.upeu.acopioleche.data.sql.SqlAnalisisCalidadRepository
 import pe.edu.upeu.acopioleche.data.sql.SqlAsistenciaRepository
@@ -68,10 +69,16 @@ object ServiceLocator {
     /** Vive mientras viva el proceso: la usan la sincronización automática y el HttpClient. */
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    fun init(driverFactory: DatabaseDriverFactory, connectivityObserver: ConnectivityObserver) {
+    /**
+     * [baseUrlBackend] lo arma cada plataforma antes de llamar acá (ver `NetworkConfig.kt`):
+     * Android resuelve entre `BuildConfig.DEV_SERVER_HOST`/`RELEASE_API_BASE_URL` según el tipo
+     * de build, Desktop usa `localhost` fijo. Este objeto no decide esa lógica, solo la aplica.
+     */
+    fun init(driverFactory: DatabaseDriverFactory, connectivityObserver: ConnectivityObserver, baseUrlBackend: String) {
         if (::database.isInitialized) return
         database = AcopioLecheDatabase(driverFactory.createDriver())
         this.connectivityObserver = connectivityObserver
+        NetworkConfig.baseUrl = baseUrlBackend
         autoSyncController.iniciar(applicationScope)
     }
 

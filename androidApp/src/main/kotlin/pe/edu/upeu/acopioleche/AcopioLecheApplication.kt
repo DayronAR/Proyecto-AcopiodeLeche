@@ -11,6 +11,7 @@ class AcopioLecheApplication : Application() {
         ServiceLocator.init(
             driverFactory = AndroidDatabaseDriverFactory(context = this),
             connectivityObserver = AndroidConnectivityObserver(context = this),
+            baseUrlBackend = resolverBaseUrlBackend(),
         )
     }
 }
