@@ -37,4 +37,19 @@ interface ProveedorRepository {
 
     /** Igual que [aplicarCambioRemoto] pero para una baja notificada por el servidor. */
     suspend fun aplicarEliminacionRemota(id: String, actualizadoEn: LocalDateTime)
+
+    /**
+     * El servidor rechazó el proveedor con un error de datos (4xx: validación, conflicto, FK).
+     * Queda marcado con [motivo] y se excluye de [observarPendientesDeSincronizar] hasta que se
+     * edite (ver [guardar]/[actualizar]) o se llame a [reintentarSincronizacion] — reintentarlo
+     * tal cual sin que nada cambie repetiría el mismo error para siempre. Mismo criterio que
+     * [pe.edu.upeu.acopioleche.domain.repository.EntregaRepository.marcarErrorSincronizacion].
+     */
+    suspend fun marcarErrorSincronizacion(id: String, motivo: String)
+
+    /** Limpia el error de sincronización sin editar el proveedor, para que el próximo ciclo lo reintente. */
+    suspend fun reintentarSincronizacion(id: String)
+
+    /** Proveedores con un error de sincronización pendiente de resolver, con su motivo. */
+    fun observarConErrorDeSincronizacion(): Flow<List<Pair<Proveedor, String>>>
 }
