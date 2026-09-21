@@ -26,8 +26,9 @@ import pe.edu.upeu.acopioleche.domain.repository.EntregaRepository
 
 /**
  * Caracteriza [EntregaSyncManager] contra un backend simulado con Ktor `MockEngine`: éxito,
- * fallo de red, 5xx, un 4xx que NO bloquea al resto de la cola, y el reenvío idempotente del
- * mismo id (PUT).
+ * fallo de red, 5xx, un 4xx que NO bloquea al resto de la cola, el reenvío idempotente del mismo
+ * id (PUT), y los dos casos TRANSITORIOS que sí bloquean el ciclo sin marcar error permanente:
+ * 405 y 404 sin body de validación (ruta inexistente en el servidor desplegado).
  */
 class EntregaSyncManagerTest {
 
@@ -181,6 +182,75 @@ class EntregaSyncManagerTest {
         assertEquals(1, repo.erroresMarcados.size)
         assertEquals("ENT-2", repo.erroresMarcados.single().first)
         assertEquals("El centro de acopio no existe", repo.erroresMarcados.single().second)
+    }
+
+    @Test
+    fun `un 404 sin body de validacion corta el ciclo, no marca error permanente (ruta inexistente en el servidor)`() = runBlocking {
+        val repo = RepositorioFake(pendientesIniciales = listOf(entrega("ENT-1"), entrega("ENT-2")))
+        val client = clienteMock(
+            MockEngine { request ->
+                if (request.url.encodedPath.endsWith("ENT-1")) {
+                    respond("Not Found", HttpStatusCode.NotFound)
+                } else {
+                    respond("", HttpStatusCode.OK)
+                }
+            },
+        )
+        val manager = EntregaSyncManager(repo, EntregaApi(client, baseUrl = { "http://test/api" }))
+
+        val resultado = manager.sincronizar()
+
+        assertNotNull(resultado.error)
+        assertEquals(0, resultado.enviados)
+        assertTrue(repo.sincronizadas.isEmpty())
+        assertTrue(repo.erroresMarcados.isEmpty(), "un 404 de ruta inexistente no debe marcar la entrega con error permanente")
+    }
+
+    @Test
+    fun `un 404 con errores de validacion SI se trata como error de datos, no corta el ciclo`() = runBlocking {
+        val repo = RepositorioFake(pendientesIniciales = listOf(entrega("ENT-1"), entrega("ENT-2")))
+        val client = clienteMock(
+            MockEngine { request ->
+                if (request.url.encodedPath.endsWith("ENT-1")) {
+                    respond(
+                        """{"message":"No encontrado","errors":{"proveedor_id":["no existe"]}}""",
+                        HttpStatusCode.NotFound,
+                        jsonHeaders(),
+                    )
+                } else {
+                    respond("", HttpStatusCode.OK)
+                }
+            },
+        )
+        val manager = EntregaSyncManager(repo, EntregaApi(client, baseUrl = { "http://test/api" }))
+
+        val resultado = manager.sincronizar()
+
+        assertEquals(null, resultado.error)
+        assertEquals(1, resultado.enviados)
+        assertEquals(listOf("ENT-1"), repo.erroresMarcados.map { it.first })
+    }
+
+    @Test
+    fun `un 405 corta el ciclo, no marca error permanente (verbo no soportado por la ruta)`() = runBlocking {
+        val repo = RepositorioFake(pendientesIniciales = listOf(entrega("ENT-1"), entrega("ENT-2")))
+        val client = clienteMock(
+            MockEngine { request ->
+                if (request.url.encodedPath.endsWith("ENT-1")) {
+                    respond("Method Not Allowed", HttpStatusCode.MethodNotAllowed)
+                } else {
+                    respond("", HttpStatusCode.OK)
+                }
+            },
+        )
+        val manager = EntregaSyncManager(repo, EntregaApi(client, baseUrl = { "http://test/api" }))
+
+        val resultado = manager.sincronizar()
+
+        assertNotNull(resultado.error)
+        assertEquals(0, resultado.enviados)
+        assertTrue(repo.sincronizadas.isEmpty())
+        assertTrue(repo.erroresMarcados.isEmpty())
     }
 
     @Test

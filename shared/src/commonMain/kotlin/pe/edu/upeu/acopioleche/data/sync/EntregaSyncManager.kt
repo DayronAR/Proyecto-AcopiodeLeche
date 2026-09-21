@@ -13,11 +13,16 @@ import pe.edu.upeu.acopioleche.domain.repository.EntregaRepository
  * docs/sincronizacion.md, "Próximos pasos").
  *
  * Política de errores por ítem, para no reintentar en bucle una entrega que el servidor ya
- * rechazó:
- * - **Sin red o 5xx**: corta el ciclo entero, igual que Proveedor — el resto de entregas,
- *   incluida la que falló, quedan pendientes para el próximo intento completo.
- * - **4xx** (422 validación, 409 conflicto, error de FK): NO corta el ciclo. Esa entrega puntual
- *   se marca con [pe.edu.upeu.acopioleche.domain.repository.EntregaRepository.marcarErrorSincronizacion]
+ * rechazó, pero sin confundir "el servidor no tiene esta ruta todavía" con "esta entrega está
+ * mal":
+ * - **Sin red, 5xx, 405 (verbo no soportado) o 404 sin body de validación** (ruta inexistente en
+ *   el servidor desplegado — [ValidacionRemotaException.esErrorDeDatos] es `false`): corta el
+ *   ciclo entero, igual que Proveedor — el resto de entregas, incluida la que falló, quedan
+ *   pendientes para el próximo intento completo. Un despliegue de servidor desactualizado no debe
+ *   marcar ninguna entrega como error permanente.
+ * - **4xx de datos** (422 validación, 409 conflicto, error de FK — cualquier 4xx que no sea uno
+ *   de los dos casos transitorios de arriba): NO corta el ciclo. Esa entrega puntual se marca con
+ *   [pe.edu.upeu.acopioleche.domain.repository.EntregaRepository.marcarErrorSincronizacion]
  *   (visible en la cola de envío) y queda excluida de `observarPendientesDeSincronizar()` hasta
  *   que se edite o se pida reintentar explícitamente — reintentarla tal cual sin que nada cambie
  *   repetiría el mismo 4xx para siempre.
@@ -43,7 +48,7 @@ class EntregaSyncManager(
                     repository.marcarSincronizada(entrega.id)
                     enviados++
                 } catch (e: ValidacionRemotaException) {
-                    if (e.esErrorDeCliente) {
+                    if (e.esErrorDeDatos) {
                         repository.marcarErrorSincronizacion(entrega.id, e.message ?: "Error de validación")
                     } else {
                         throw e
