@@ -42,6 +42,7 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.ktor.client.mock)
         }
         androidMain.dependencies {
             implementation(libs.sqldelight.android.driver)
