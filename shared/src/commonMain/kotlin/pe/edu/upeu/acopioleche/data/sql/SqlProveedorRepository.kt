@@ -110,7 +110,12 @@ class SqlProveedorRepository(
         insertarFila(proveedor, accion = accion, synced = false, actualizadoEn = ahora())
     }
 
-    private fun ahora(): LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+    // UTC, no la zona horaria del dispositivo: este valor se compara contra `actualizado_en` del
+    // backend (siempre UTC, ver `config('app.timezone')` en Laravel) para decidir "el más
+    // reciente gana" al aplicar un cambio remoto (ver `aplicarCambioRemoto`). Comparar una marca
+    // en hora local contra una en UTC como si fueran la misma unidad puede darle la razón al lado
+    // equivocado en cualquier dispositivo fuera de UTC — ver `SqlProveedorRepositoryTest`.
+    private fun ahora(): LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC)
 
     private fun insertarFila(proveedor: Proveedor, accion: AccionPendiente?, synced: Boolean, actualizadoEn: LocalDateTime) {
         queries.insertar(
