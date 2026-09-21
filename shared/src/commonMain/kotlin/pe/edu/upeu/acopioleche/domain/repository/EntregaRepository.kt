@@ -28,20 +28,13 @@ interface EntregaRepository {
 
     suspend fun eliminar(id: String)
 
-    /**
-     * Simulador local pre-existente (marca todo como enviado sin llamar a ningún backend) —
-     * reemplazado por `EntregaSyncManager` vía `SyncCoordinator` (ver `data/sync/`). Se conserva
-     * solo hasta que `ColaEnvioViewModel` deje de necesitarlo (ver PENDIENTES.md).
-     */
-    suspend fun sincronizarPendientes(): Int
-
     // --- Sincronización real con el backend Laravel (solo push, sin pull — ver
     // EntregaSyncManager y docs/sincronizacion.md) ---
 
     /**
      * El servidor confirmó la entrega con 2xx: limpia la marca de pendiente y, si la entrega
      * seguía [pe.edu.upeu.acopioleche.domain.model.EstadoEntrega.Pendiente], la acepta — mismo
-     * criterio que ya aplicaba el simulador local (`aceptarPendientes`), ahora disparado por
+     * criterio que aplicaba el simulador local que este método reemplaza, ahora disparado por
      * confirmación real del servidor en vez de una llamada local simulada. Ver PENDIENTES.md
      * sobre si "aceptada" debería depender en cambio del análisis de calidad.
      */
@@ -57,4 +50,7 @@ interface EntregaRepository {
 
     /** Limpia el error de sincronización sin editar la entrega, para que el próximo ciclo la reintente. */
     suspend fun reintentarSincronizacion(id: String)
+
+    /** Entregas con un error de sincronización pendiente de resolver, con su motivo — para mostrarlo en la cola de envío. */
+    fun observarConErrorDeSincronizacion(): Flow<List<Pair<Entrega, String>>>
 }

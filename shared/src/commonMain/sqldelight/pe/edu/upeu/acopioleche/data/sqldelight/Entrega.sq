@@ -58,18 +58,10 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL);
 eliminar:
 DELETE FROM EntregaEntity WHERE id = ?;
 
--- Debe ejecutarse ANTES de marcarTodoSincronizado dentro de la misma transacción: una vez que
--- sincronizada pasa a 1, esta condición ya no las reconocería como pendientes.
-aceptarPendientes:
-UPDATE EntregaEntity SET estadoTipo = 'ACEPTADA' WHERE sincronizada = 0 AND estadoTipo = 'PENDIENTE';
-
-marcarTodoSincronizado:
-UPDATE EntregaEntity SET sincronizada = 1 WHERE sincronizada = 0;
-
--- Mismo criterio que aceptarPendientes/marcarTodoSincronizado (arriba) pero para una sola fila,
--- disparado por confirmación real del servidor (ver EntregaSyncManager.marcarSincronizada) en
--- vez del simulador local. aceptarSiPendiente debe ejecutarse ANTES que marcarUnaSincronizada en
--- la misma transacción, mismo motivo que arriba.
+-- aceptarSiPendiente debe ejecutarse ANTES que marcarUnaSincronizada dentro de la misma
+-- transacción: una vez que sincronizada pasa a 1, esta condición ya no la reconocería como
+-- pendiente (ver EntregaSyncManager.marcarSincronizada, disparado por confirmación real del
+-- servidor — reemplaza al simulador local que aceptaba todo en bloque).
 aceptarSiPendiente:
 UPDATE EntregaEntity SET estadoTipo = 'ACEPTADA' WHERE id = ? AND estadoTipo = 'PENDIENTE';
 

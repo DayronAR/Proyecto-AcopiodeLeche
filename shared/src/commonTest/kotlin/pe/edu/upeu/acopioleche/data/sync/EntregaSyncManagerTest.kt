@@ -67,7 +67,6 @@ class EntregaSyncManagerTest {
         override suspend fun registrar(entrega: Entrega) = Unit
         override suspend fun buscarPorId(id: String): Entrega? = null
         override suspend fun eliminar(id: String) = Unit
-        override suspend fun sincronizarPendientes(): Int = 0
         override suspend fun marcarSincronizada(id: String) {
             sincronizadas += id
         }
@@ -77,6 +76,7 @@ class EntregaSyncManagerTest {
         override suspend fun reintentarSincronizacion(id: String) {
             reintentosPedidos += id
         }
+        override fun observarConErrorDeSincronizacion(): Flow<List<Pair<Entrega, String>>> = MutableStateFlow(emptyList())
     }
 
     @Test
