@@ -3,6 +3,7 @@ package pe.edu.upeu.acopioleche.data.sync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import pe.edu.upeu.acopioleche.data.remote.api.ProveedorApi
+import pe.edu.upeu.acopioleche.data.remote.api.ValidacionRemotaException
 import pe.edu.upeu.acopioleche.data.remote.mapper.actualizadoEnLocalDateTime
 import pe.edu.upeu.acopioleche.data.remote.mapper.toDomain
 import pe.edu.upeu.acopioleche.data.remote.mapper.toDto
@@ -16,6 +17,13 @@ import pe.edu.upeu.acopioleche.domain.sync.AccionPendiente
  *      respuesta del servidor.
  *   2. Trae el listado completo del servidor y lo aplica localmente con "el más reciente gana"
  *      (ver [ProveedorRepository.aplicarCambioRemoto]).
+ *
+ * Política de errores por ítem del push, igual que [EntregaSyncManager] (ver ahí el detalle
+ * completo): un 4xx de datos ([ValidacionRemotaException.esErrorDeDatos]) marca ESE proveedor
+ * con [ProveedorRepository.marcarErrorSincronizacion] y sigue con el resto de la cola sin
+ * abortar; sin red, 5xx, 405, o 404 sin body de validación, corta el ciclo completo (incluida la
+ * fase de pull que viene después del `forEach`) — un despliegue de servidor desactualizado no
+ * debe marcar ningún proveedor con un error permanente.
  *
  * Nota para Entrega (RN-20): a diferencia de Proveedor, aplicar un cambio remoto de Entrega no
  * puede ser un simple "el más reciente gana" — antes de sobrescribir localmente hay que validar
@@ -38,21 +46,29 @@ class ProveedorSyncManager(
         try {
             val pendientes = repository.observarPendientesDeSincronizar().first()
             pendientes.forEach { cambio ->
-                when (cambio.accion) {
-                    AccionPendiente.CREAR -> {
-                        val respuesta = api.crear(cambio.entidad.toDto(actualizadoEn = cambio.actualizadoEn))
-                        repository.marcarSincronizado(cambio.entidad.id, respuesta.actualizadoEnLocalDateTime())
+                try {
+                    when (cambio.accion) {
+                        AccionPendiente.CREAR -> {
+                            val respuesta = api.crear(cambio.entidad.toDto(actualizadoEn = cambio.actualizadoEn))
+                            repository.marcarSincronizado(cambio.entidad.id, respuesta.actualizadoEnLocalDateTime())
+                        }
+                        AccionPendiente.ACTUALIZAR -> {
+                            val respuesta = api.actualizar(cambio.entidad.id, cambio.entidad.toDto(actualizadoEn = cambio.actualizadoEn))
+                            repository.marcarSincronizado(cambio.entidad.id, respuesta.actualizadoEnLocalDateTime())
+                        }
+                        AccionPendiente.ELIMINAR -> {
+                            api.eliminar(cambio.entidad.id)
+                            repository.confirmarEliminacionRemota(cambio.entidad.id)
+                        }
                     }
-                    AccionPendiente.ACTUALIZAR -> {
-                        val respuesta = api.actualizar(cambio.entidad.id, cambio.entidad.toDto(actualizadoEn = cambio.actualizadoEn))
-                        repository.marcarSincronizado(cambio.entidad.id, respuesta.actualizadoEnLocalDateTime())
-                    }
-                    AccionPendiente.ELIMINAR -> {
-                        api.eliminar(cambio.entidad.id)
-                        repository.confirmarEliminacionRemota(cambio.entidad.id)
+                    enviados++
+                } catch (e: ValidacionRemotaException) {
+                    if (e.esErrorDeDatos) {
+                        repository.marcarErrorSincronizacion(cambio.entidad.id, e.message ?: "Error de validación")
+                    } else {
+                        throw e
                     }
                 }
-                enviados++
             }
 
             val remotos = api.listar()
