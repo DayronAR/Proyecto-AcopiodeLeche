@@ -220,3 +220,20 @@ La API (`/api/proveedores`, `/api/entregas`) sigue sin autenticación ni límite
 **Sin botón "Reintentar" en la UI** (alcance aprobado explícitamente sin esa parte): `ColaEnvioUiState.proveedoresPendientes` sigue siendo solo un contador (`Int`), no una lista por ítem como `outbox` de Entrega — un proveedor marcado con error queda invisible para quien usa la app, aunque ya no bloquee a los demás. Para tener paridad completa con Entrega (`EntregaRow` + `ColaEnvioViewModel.onReintentarClick`) hace falta: exponer `observarConErrorDeSincronizacion()` en `ColaEnvioUiState`, una fila de Proveedor en la Cola de envío con su motivo, y el botón correspondiente.
 
 **Numeración de migraciones SQLDelight:** la próxima migración disponible es `6.sqm` (esta rama ya usó `5.sqm` para `errorSincronizacion` de Proveedor) — cualquier trabajo futuro que necesite alterar el esquema (por ejemplo, una bitácora de auditoría) debe partir de ahí, no de `5.sqm`.
+
+## 11. Validaciones de dominio perdidas en el commit `ec35c08` — restaurar una por una
+
+`ec35c08` ("Actualiza el proyecto a la versión actual (reemplaza versión anterior)") trajo una versión mucho más avanzada del proyecto sobre un checkpoint temprano (`ec35c08^`, solo modelo de dominio, sin persistencia/sync/UI). Al importarla, **8 `data class` del dominio perdieron su bloque `init { require(...) }`** — validación de invariantes que sí tenían en `ec35c08^` y que `docs/modelo-dominio.md` (en esa misma versión anterior) documentaba como decisión de diseño deliberada. Los 3 archivos de test que las cubrían (`ProveedorAcopiadorTest.kt`, `AnalisisCalidadTest.kt`, `ReunionAsistenciaTest.kt`) se borraron en el mismo commit, y `EntregaTest.kt` perdió el caso que probaba la suya — no quedó ningún test roto colgando: la remoción fue coordinada, código y test a la vez. No investigado por qué (podría ser que la versión importada vino de otro origen que nunca tuvo esas guardas). Detalle completo y evidencia del diff en el historial de conversación de esta rama.
+
+**No restaurar todas de una vez.** Antes de agregar cada `init { require(...) }` de vuelta, verificar que ningún seed ni formulario de la app la violaría hoy (un `require` que hoy rompería el seed de arranque tumbaría la app al primer inicio). Restaurar de a una, con su test, empezando por la que tenga menor superficie de impacto:
+
+| Clase | Invariante perdida |
+|---|---|
+| `Acopiador.kt` | nombre no vacío, ≥1 sector asignado |
+| `AnalisisCalidad.kt` | entregaId/tecnicoId/fecha no vacíos |
+| `Asistencia.kt` | reunionId/actorId no vacíos |
+| `CentroAcopio.kt` | nombre no vacío, capacidad > 0 |
+| `Entrega.kt` | proveedorId/centroAcopioId no vacíos, turno no vacío, volumen > 0 |
+| `Notificacion.kt` | destinatarioId/mensaje no vacíos |
+| `Proveedor.kt` | nombre/documento/sector no vacíos |
+| `Reunion.kt` | tema no vacío, horas dentro de 0..1439 y fin > inicio |
