@@ -27,10 +27,11 @@ import pe.edu.upeu.acopioleche.domain.sync.AccionPendiente
 import pe.edu.upeu.acopioleche.domain.sync.CambioPendiente
 
 /**
- * Test de caracterización (sin cambio de comportamiento): fija cómo se comporta
- * [ProveedorSyncManager] HOY contra un backend simulado con Ktor `MockEngine`, antes de tocar
- * nada de la capa de red en esta rama (`feature/conexion-web`). Sirve de red de seguridad para
- * los commits siguientes (UTC, timeouts, Entrega) que sí tocan `HttpClientFactory`/`ProveedorApi`.
+ * Cubre [ProveedorSyncManager] contra un backend simulado con Ktor `MockEngine`: push, pull,
+ * idempotencia, fallo de red/5xx (transitorio, corta el ciclo completo, push y pull) y 4xx de
+ * datos (no corta el ciclo, marca ESE proveedor con error y sigue con el resto) — mismo criterio
+ * que [EntregaSyncManager], ver ahí el detalle completo de
+ * [pe.edu.upeu.acopioleche.data.remote.api.ValidacionRemotaException.esErrorDeDatos].
  */
 class ProveedorSyncManagerTest {
 
@@ -84,6 +85,8 @@ class ProveedorSyncManagerTest {
         val eliminacionesConfirmadas = mutableListOf<String>()
         val cambiosRemotosAplicados = mutableListOf<Pair<String, LocalDateTime>>()
         val eliminacionesRemotasAplicadas = mutableListOf<Pair<String, LocalDateTime>>()
+        val erroresMarcados = mutableListOf<Pair<String, String>>()
+        val reintentosPedidos = mutableListOf<String>()
         private val pendientes = MutableStateFlow(pendientesIniciales)
 
         override fun observarProveedores(): Flow<List<Proveedor>> = MutableStateFlow(emptyList())
@@ -104,6 +107,13 @@ class ProveedorSyncManagerTest {
         override suspend fun aplicarEliminacionRemota(id: String, actualizadoEn: LocalDateTime) {
             eliminacionesRemotasAplicadas += id to actualizadoEn
         }
+        override suspend fun marcarErrorSincronizacion(id: String, motivo: String) {
+            erroresMarcados += id to motivo
+        }
+        override suspend fun reintentarSincronizacion(id: String) {
+            reintentosPedidos += id
+        }
+        override fun observarConErrorDeSincronizacion(): Flow<List<Pair<Proveedor, String>>> = MutableStateFlow(emptyList())
     }
 
     @Test
@@ -211,5 +221,71 @@ class ProveedorSyncManagerTest {
 
         assertNotNull(resultado.error)
         assertEquals(0, resultado.recibidos)
+    }
+
+    @Test
+    fun `un 422 marca ESE proveedor con error y el ciclo continua con los demas`() = runBlocking {
+        val repo = RepositorioFake(
+            pendientesIniciales = listOf(
+                CambioPendiente(proveedorDeEjemplo, AccionPendiente.CREAR, LocalDateTime(2026, 9, 10, 8, 0, 0)),
+                CambioPendiente(
+                    proveedorDeEjemplo.copy(id = "P-027", nombre = "Elías Cutipa Apaza"),
+                    AccionPendiente.CREAR,
+                    LocalDateTime(2026, 9, 10, 8, 0, 0),
+                ),
+            ),
+        )
+        var vezPost = 0
+        val client = clienteMock(
+            MockEngine { request ->
+                when (request.method) {
+                    HttpMethod.Post -> {
+                        vezPost++
+                        if (vezPost == 1) {
+                            respond(
+                                """{"message":"El id debe ser un UUID","errors":{"id":["formato inválido"]}}""",
+                                HttpStatusCode.UnprocessableEntity,
+                                jsonHeaders(),
+                            )
+                        } else {
+                            respond(proveedorJson(id = "P-027", nombre = "Elías Cutipa Apaza"), HttpStatusCode.Created, jsonHeaders())
+                        }
+                    }
+                    else -> respond("[]", HttpStatusCode.OK, jsonHeaders())
+                }
+            },
+        )
+        val manager = ProveedorSyncManager(repo, ProveedorApi(client, baseUrl = { "http://test/api" }))
+
+        val resultado = manager.sincronizar()
+
+        assertEquals(null, resultado.error)
+        assertEquals(1, resultado.enviados)
+        assertEquals(listOf("P-027"), repo.sincronizados.map { it.first })
+        assertEquals(1, repo.erroresMarcados.size)
+        assertEquals("P-014", repo.erroresMarcados.single().first)
+    }
+
+    @Test
+    fun `un 500 durante el push corta el ciclo entero, no marca ningun error permanente`() = runBlocking {
+        val repo = RepositorioFake(
+            pendientesIniciales = listOf(
+                CambioPendiente(proveedorDeEjemplo, AccionPendiente.CREAR, LocalDateTime(2026, 9, 10, 8, 0, 0)),
+                CambioPendiente(
+                    proveedorDeEjemplo.copy(id = "P-027", nombre = "Elías Cutipa Apaza"),
+                    AccionPendiente.CREAR,
+                    LocalDateTime(2026, 9, 10, 8, 0, 0),
+                ),
+            ),
+        )
+        val client = clienteMock(MockEngine { respond("Internal Server Error", HttpStatusCode.InternalServerError) })
+        val manager = ProveedorSyncManager(repo, ProveedorApi(client, baseUrl = { "http://test/api" }))
+
+        val resultado = manager.sincronizar()
+
+        assertNotNull(resultado.error)
+        assertEquals(0, resultado.enviados)
+        assertTrue(repo.sincronizados.isEmpty())
+        assertTrue(repo.erroresMarcados.isEmpty(), "un 500 es transitorio: no debe marcar ningún proveedor con error permanente")
     }
 }
