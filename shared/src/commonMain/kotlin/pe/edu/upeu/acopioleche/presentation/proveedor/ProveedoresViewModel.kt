@@ -47,6 +47,8 @@ class ProveedoresViewModel(
                             telefono = proveedor.telefono,
                             entregaDirectaEnPlanta = proveedor.entregaDirectaEnPlanta,
                             pendienteSync = idsPendientes.contains(proveedor.id),
+                            latitud = proveedor.latitud,
+                            longitud = proveedor.longitud,
                         )
                     },
                 )
