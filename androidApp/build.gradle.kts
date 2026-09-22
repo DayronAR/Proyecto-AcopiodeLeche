@@ -77,5 +77,13 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
 
+    // Mapa (Fase mapas): mismo proveedor que la web (OSM, sin API key), pero con MapView nativo
+    // en vez de un WebView+Leaflet — cachea en disco los mosaicos ya vistos sin conexión, algo
+    // que un WebView no puede hacer, y es más apropiado en zona rural con conectividad intermitente.
+    implementation(libs.osmdroid.android)
+    // Solo para el botón "Usar mi ubicación" (una lectura puntual bajo pedido del usuario), no
+    // para tracking en segundo plano.
+    implementation(libs.play.services.location)
+
     testImplementation("junit:junit:4.13.2")
 }

@@ -2,6 +2,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Se piden en tiempo de ejecución, solo cuando el usuario toca "Usar mi ubicación"
+         (ver SolicitarUbicacion.kt) — nunca al abrir la app ni para bloquear el guardado. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
         android:name=".AcopioLecheApplication"
