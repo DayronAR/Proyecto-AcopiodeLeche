@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.map
 import pe.edu.upeu.acopioleche.data.sqldelight.AcopioLecheDatabase
 import pe.edu.upeu.acopioleche.data.sqldelight.CentroAcopioEntity
 import pe.edu.upeu.acopioleche.domain.model.CentroAcopio
+import pe.edu.upeu.acopioleche.domain.model.TipoCentroAcopio
 import pe.edu.upeu.acopioleche.domain.repository.CentroAcopioRepository
 
 /**
@@ -50,6 +51,9 @@ class SqlCentroAcopioRepository(
             capacidadLitrosDia = centro.capacidadLitrosDia,
             activo = if (centro.activo) 1L else 0L,
             capacidadTanqueLitros = centro.capacidadTanqueLitros,
+            tipoCentro = centro.tipoCentro.name,
+            latitud = centro.latitud,
+            longitud = centro.longitud,
         )
     }
 
@@ -61,6 +65,9 @@ class SqlCentroAcopioRepository(
             capacidadLitrosDia = capacidadLitrosDia,
             activo = activo != 0L,
             capacidadTanqueLitros = capacidadTanqueLitros,
+            tipoCentro = TipoCentroAcopio.valueOf(tipoCentro),
+            latitud = latitud,
+            longitud = longitud,
         )
 
     private fun seed(): List<CentroAcopio> =

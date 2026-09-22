@@ -4,15 +4,18 @@ CREATE TABLE CentroAcopioEntity (
     ubicacion TEXT NOT NULL,
     capacidadLitrosDia REAL NOT NULL,
     activo INTEGER NOT NULL,
-    capacidadTanqueLitros REAL NOT NULL
+    capacidadTanqueLitros REAL NOT NULL,
+    tipoCentro TEXT NOT NULL DEFAULT 'CENTRO_SECTOR',
+    latitud REAL,
+    longitud REAL
 );
 
 selectTodos:
 SELECT * FROM CentroAcopioEntity;
 
 insertar:
-INSERT OR REPLACE INTO CentroAcopioEntity(id, nombre, ubicacion, capacidadLitrosDia, activo, capacidadTanqueLitros)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO CentroAcopioEntity(id, nombre, ubicacion, capacidadLitrosDia, activo, capacidadTanqueLitros, tipoCentro, latitud, longitud)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 contarFilas:
 SELECT COUNT(*) FROM CentroAcopioEntity;

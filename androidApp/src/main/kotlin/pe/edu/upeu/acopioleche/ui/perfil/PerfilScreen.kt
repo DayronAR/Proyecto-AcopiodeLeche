@@ -17,11 +17,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import pe.edu.upeu.acopioleche.di.ServiceLocator
 import pe.edu.upeu.acopioleche.di.SesionActivaHolder
 import pe.edu.upeu.acopioleche.domain.model.RolUsuario
 import pe.edu.upeu.acopioleche.ui.components.AppCard
@@ -40,6 +43,7 @@ fun PerfilScreen(
 ) {
     val sesion by SesionActivaHolder.sesion.collectAsState()
     val sesionActiva = sesion
+    val scope = rememberCoroutineScope()
 
     Scaffold(
         topBar = {
@@ -113,7 +117,7 @@ fun PerfilScreen(
 
             Button(
                 onClick = {
-                    SesionActivaHolder.cerrar()
+                    scope.launch { ServiceLocator.sesionManager.cerrarSesion() }
                     alCerrarSesion()
                 },
                 modifier = Modifier

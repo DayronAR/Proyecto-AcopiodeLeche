@@ -46,6 +46,9 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.sqldelight.android.driver)
+            // AndroidTokenStorage (Fase 2, RNF-02): EncryptedSharedPreferences respaldado por
+            // Android Keystore, para no guardar el token de sesión en texto plano.
+            implementation(libs.androidx.security.crypto)
         }
         getByName("desktopMain") {
             dependencies {

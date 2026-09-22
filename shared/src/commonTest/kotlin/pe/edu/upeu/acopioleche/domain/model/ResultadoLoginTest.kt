@@ -37,12 +37,32 @@ class ResultadoLoginTest {
     }
 
     @Test
-    fun `describirResultado resuelve exhaustivamente las tres variantes`() {
+    fun `RequiereConexion es un objeto unico sin datos asociados`() {
+        val resultado: ResultadoLogin = ResultadoLogin.RequiereConexion
+
+        assertIs<ResultadoLogin.RequiereConexion>(resultado)
+    }
+
+    @Test
+    fun `ErrorDeRed conserva el mensaje del servidor`() {
+        val resultado: ResultadoLogin = ResultadoLogin.ErrorDeRed(mensaje = "Too Many Attempts.")
+
+        assertIs<ResultadoLogin.ErrorDeRed>(resultado)
+        assertEquals(expected = "Too Many Attempts.", actual = resultado.mensaje)
+    }
+
+    @Test
+    fun `describirResultado resuelve exhaustivamente las cinco variantes`() {
         assertEquals(expected = "ok", actual = describirResultado(resultado = ResultadoLogin.Exitoso(sesion = sesion)))
         assertEquals(expected = "credenciales invalidas", actual = describirResultado(resultado = ResultadoLogin.CredencialesInvalidas))
         assertEquals(
             expected = "bloqueada por 7 min",
             actual = describirResultado(resultado = ResultadoLogin.CuentaBloqueada(minutosRestantes = 7)),
+        )
+        assertEquals(expected = "requiere conexion", actual = describirResultado(resultado = ResultadoLogin.RequiereConexion))
+        assertEquals(
+            expected = "error de red: falla",
+            actual = describirResultado(resultado = ResultadoLogin.ErrorDeRed(mensaje = "falla")),
         )
     }
 }
@@ -52,4 +72,6 @@ private fun describirResultado(resultado: ResultadoLogin): String =
         is ResultadoLogin.Exitoso -> "ok"
         is ResultadoLogin.CredencialesInvalidas -> "credenciales invalidas"
         is ResultadoLogin.CuentaBloqueada -> "bloqueada por ${resultado.minutosRestantes} min"
+        is ResultadoLogin.RequiereConexion -> "requiere conexion"
+        is ResultadoLogin.ErrorDeRed -> "error de red: ${resultado.mensaje}"
     }

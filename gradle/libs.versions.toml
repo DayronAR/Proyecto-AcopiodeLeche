@@ -13,6 +13,8 @@ ktor = "3.1.2"
 kotlinxSerialization = "1.8.0"
 osmdroid = "6.1.20"
 playServicesLocation = "21.3.0"
+securityCrypto = "1.1.0-alpha06"
+workRuntime = "2.10.0"
 
 compileSdk = "37"
 targetSdk = "37"
@@ -42,6 +44,8 @@ ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 
 osmdroid-android = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
+androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
+androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "workRuntime" }
 
 [plugins]
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

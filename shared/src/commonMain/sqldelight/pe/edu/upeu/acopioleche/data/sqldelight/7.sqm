@@ -1,0 +1,63 @@
+-- Migración v7 -> v8. Soporte de login remoto + bajada incremental (Fase 2/3,
+-- docs/api-contrato.md):
+--   * UsuarioEntity.autenticadoRemotamente: 0 para todas las filas existentes (las 5 cuentas
+--     demo del seed local nunca pasaron por el login remoto).
+--   * CentroAcopioEntity.tipoCentro/latitud/longitud: el contrato de bajada manda los tres; NULL
+--     latitud/longitud para los centros ya creados sin GPS, tipoCentro con el mismo default
+--     ('CENTRO_SECTOR') que ya usa el dominio Kotlin (ver CentroAcopio.kt).
+--   * ParadaRutaEntity.ubicacion*: NULL para toda parada creada localmente antes de esta
+--     migración (ninguna tenía este concepto).
+--   * RangoCalidadEntity / EstadoSincronizacionEntity: tablas nuevas, vacías hasta la primera
+--     bajada.
+--
+-- Este archivo es NUEVO -- no se edita 1.sqm..6.sqm. Ver la advertencia en esos archivos sobre
+-- por qué editar un .sqm ya publicado rompe la detección de versión en dispositivos que ya
+-- llegaron a esa versión de esquema.
+
+ALTER TABLE UsuarioEntity ADD COLUMN autenticadoRemotamente INTEGER NOT NULL DEFAULT 0;
+
+-- CentroAcopioEntity/ParadaRutaEntity nunca pasaron por un archivo N.sqm propio (se agregaron
+-- directamente al .sq cuando se construyó esa fase, antes de que existiera la disciplina de
+-- "todo cambio de esquema va en un .sqm nuevo" que impuso 1.sqm) — así que un dispositivo
+-- hipotético que sigue en verdadera v1 nunca las tuvo, y el ALTER de abajo fallaría con
+-- "no such table". `IF NOT EXISTS` es un no-op en cualquier dispositivo real (ya las tiene desde
+-- que empezó a usar esas pantallas); solo importa para ese caso límite de v1 puro. Ver
+-- MigracionEsquemaTest, que lo reprodujo.
+CREATE TABLE IF NOT EXISTS CentroAcopioEntity (
+    id TEXT NOT NULL PRIMARY KEY,
+    nombre TEXT NOT NULL,
+    ubicacion TEXT NOT NULL,
+    capacidadLitrosDia REAL NOT NULL,
+    activo INTEGER NOT NULL,
+    capacidadTanqueLitros REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ParadaRutaEntity (
+    rutaId TEXT NOT NULL,
+    orden INTEGER NOT NULL,
+    proveedorId TEXT NOT NULL,
+    estadoParada TEXT NOT NULL,
+    PRIMARY KEY (rutaId, proveedorId)
+);
+
+ALTER TABLE CentroAcopioEntity ADD COLUMN tipoCentro TEXT NOT NULL DEFAULT 'CENTRO_SECTOR';
+ALTER TABLE CentroAcopioEntity ADD COLUMN latitud REAL;
+ALTER TABLE CentroAcopioEntity ADD COLUMN longitud REAL;
+
+ALTER TABLE ParadaRutaEntity ADD COLUMN ubicacionId TEXT;
+ALTER TABLE ParadaRutaEntity ADD COLUMN ubicacionNombre TEXT;
+ALTER TABLE ParadaRutaEntity ADD COLUMN ubicacionLatitud REAL;
+ALTER TABLE ParadaRutaEntity ADD COLUMN ubicacionLongitud REAL;
+ALTER TABLE ParadaRutaEntity ADD COLUMN ubicacionReferencia TEXT;
+
+CREATE TABLE RangoCalidadEntity (
+    id TEXT NOT NULL PRIMARY KEY,
+    parametro TEXT NOT NULL,
+    rangoMin REAL NOT NULL,
+    rangoMax REAL NOT NULL
+);
+
+CREATE TABLE EstadoSincronizacionEntity (
+    id INTEGER NOT NULL PRIMARY KEY,
+    servidorHasta TEXT
+);

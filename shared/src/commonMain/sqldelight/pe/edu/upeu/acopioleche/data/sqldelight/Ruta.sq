@@ -14,6 +14,14 @@ CREATE TABLE ParadaRutaEntity (
     orden INTEGER NOT NULL,
     proveedorId TEXT NOT NULL,
     estadoParada TEXT NOT NULL,
+    -- Ubicación de la parada (bajada, docs/api-contrato.md): toda la familia es NULL cuando el
+    -- contrato manda "ubicacion": null (ruta creada antes de la Fase 3 del backend original) o
+    -- en paradas creadas localmente por AsignarRutaViewModel, que nunca tienen ubicación propia.
+    ubicacionId TEXT,
+    ubicacionNombre TEXT,
+    ubicacionLatitud REAL,
+    ubicacionLongitud REAL,
+    ubicacionReferencia TEXT,
     PRIMARY KEY (rutaId, proveedorId)
 );
 
@@ -43,8 +51,8 @@ INSERT OR REPLACE INTO RutaEntity(id, nombre, acopiadorId, centroSectorId, fecha
 VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 insertarParada:
-INSERT OR REPLACE INTO ParadaRutaEntity(rutaId, orden, proveedorId, estadoParada)
-VALUES (?, ?, ?, ?);
+INSERT OR REPLACE INTO ParadaRutaEntity(rutaId, orden, proveedorId, estadoParada, ubicacionId, ubicacionNombre, ubicacionLatitud, ubicacionLongitud, ubicacionReferencia)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 actualizarEstadoRuta:
 UPDATE RutaEntity SET estado = ?, volumenDescargadoLitros = ?, fechaHoraCierre = ? WHERE id = ?;

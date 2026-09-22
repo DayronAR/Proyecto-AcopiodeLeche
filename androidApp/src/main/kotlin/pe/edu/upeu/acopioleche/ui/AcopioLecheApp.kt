@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,6 +60,18 @@ fun AcopioLecheApp() {
     val enLogin = rutaActual == null || rutaActual == Ruta.Login.ruta
     val sesion by SesionActivaHolder.sesion.collectAsState()
     val esAdmin = sesion?.rol == RolUsuario.ADMINISTRADOR
+
+    // Fase 2 (docs/api-contrato.md): un 401 con token guardado cierra la sesión desde
+    // BajadaSyncManager/SesionManager sin que ninguna pantalla lo pida — sin este efecto, el
+    // NavHost se quedaría mostrando en blanco la ruta actual (su `when (sesionActual?.rol)` cae
+    // al `null -> Unit`) en vez de volver a pedir el login.
+    LaunchedEffect(sesion, rutaActual) {
+        if (sesion == null && !enLogin) {
+            navController.navigate(Ruta.Login.ruta) {
+                popUpTo(0) { inclusive = true }
+            }
+        }
+    }
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()

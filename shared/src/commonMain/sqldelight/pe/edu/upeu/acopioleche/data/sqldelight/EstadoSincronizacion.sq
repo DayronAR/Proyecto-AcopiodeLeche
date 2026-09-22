@@ -1,0 +1,14 @@
+-- Fila única (id fijo = 1) con el cursor de la última bajada exitosa (`servidor_hasta`, ver
+-- docs/api-contrato.md: "Mismo segundo" / sin pérdida de registros). NULL antes de la primera
+-- sincronización — el cliente manda la petición sin `desde` en ese caso.
+CREATE TABLE EstadoSincronizacionEntity (
+    id INTEGER NOT NULL PRIMARY KEY,
+    servidorHasta TEXT
+);
+
+selectServidorHasta:
+SELECT servidorHasta FROM EstadoSincronizacionEntity WHERE id = 1;
+
+guardarServidorHasta:
+INSERT OR REPLACE INTO EstadoSincronizacionEntity(id, servidorHasta)
+VALUES (1, ?);

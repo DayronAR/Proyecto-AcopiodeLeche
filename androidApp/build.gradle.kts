@@ -85,5 +85,9 @@ dependencies {
     // para tracking en segundo plano.
     implementation(libs.play.services.location)
 
+    // Bajada periódica en segundo plano (Fase 3, RNF-03): solo corre con red, sobrevive a que el
+    // proceso muera — WorkManager, no un simple coroutine/timer en memoria.
+    implementation(libs.androidx.work.runtime.ktx)
+
     testImplementation("junit:junit:4.13.2")
 }

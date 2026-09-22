@@ -8,7 +8,8 @@ CREATE TABLE UsuarioEntity (
     centroAcopioId TEXT,
     intentosFallidos INTEGER NOT NULL,
     ultimoIntentoFallidoEn TEXT,
-    proveedorId TEXT
+    proveedorId TEXT,
+    autenticadoRemotamente INTEGER NOT NULL DEFAULT 0
 );
 
 selectPorNombreUsuario:
@@ -21,8 +22,8 @@ selectTodos:
 SELECT * FROM UsuarioEntity;
 
 insertar:
-INSERT OR REPLACE INTO UsuarioEntity(id, nombreUsuario, contrasenaHash, contrasenaSal, rol, nombreCompleto, centroAcopioId, intentosFallidos, ultimoIntentoFallidoEn, proveedorId)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO UsuarioEntity(id, nombreUsuario, contrasenaHash, contrasenaSal, rol, nombreCompleto, centroAcopioId, intentosFallidos, ultimoIntentoFallidoEn, proveedorId, autenticadoRemotamente)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 actualizarIntentoFallido:
 UPDATE UsuarioEntity SET intentosFallidos = ?, ultimoIntentoFallidoEn = ? WHERE id = ?;

@@ -31,6 +31,14 @@ internal fun resolverBaseUrlBackend(): String =
     }
 
 /**
+ * Base de `/api/v1` (login + bajada, `docs/api-contrato.md`): el mismo backend Laravel que
+ * [resolverBaseUrlBackend] expone además esta superficie versionada — nunca un host ni una URL de
+ * producción distintos escritos a mano acá, para no desincronizar ambos si `RELEASE_API_BASE_URL`
+ * cambia. En debug con el host por defecto, esto resuelve a `http://10.0.2.2:8000/api/v1`.
+ */
+internal fun resolverBaseUrlV1Backend(): String = "${resolverBaseUrlBackend()}/v1"
+
+/**
  * URL deliberadamente inválida (dominio reservado RFC 2606, nunca resuelve) para que un intento
  * de sincronización sin `RELEASE_API_BASE_URL` configurada falle de inmediato y de forma
  * reconocible en logs, en vez de apuntar en silencio a un host de desarrollo inalcanzable.

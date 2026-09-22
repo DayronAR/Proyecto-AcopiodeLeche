@@ -18,6 +18,7 @@ import pe.edu.upeu.acopioleche.data.sqldelight.AcopioLecheDatabase
 import pe.edu.upeu.acopioleche.domain.model.EstadoRuta
 import pe.edu.upeu.acopioleche.domain.model.ParadaRuta
 import pe.edu.upeu.acopioleche.domain.model.RutaAcopio
+import pe.edu.upeu.acopioleche.domain.model.UbicacionParada
 
 class SqlRutaRepositoryTest {
 
@@ -156,6 +157,57 @@ class SqlRutaRepositoryTest {
             assertNotNull(recuperada)
             assertEquals("Ruta Test Persistencia", recuperada.nombre)
             assertEquals(1, recuperada.paradas.size)
+        }
+    }
+
+    @Test
+    fun `una parada con ubicacion la persiste y la recupera completa`() {
+        runBlocking {
+            val repo = abrirRepositorio()
+            val ubicacion = UbicacionParada(
+                id = "UBI-01",
+                nombre = "Establo principal",
+                latitud = -15.8423,
+                longitud = -70.0215,
+                referencia = "Frente a la escuela primaria",
+            )
+            repo.asignarRuta(
+                RutaAcopio(
+                    id = "R-TEST-UBI",
+                    nombre = "Ruta con ubicacion",
+                    acopiadorId = "A-01",
+                    centroSectorId = "CA-002",
+                    fecha = hoy,
+                    paradas = listOf(ParadaRuta(orden = 1, proveedorId = "P-027", ubicacion = ubicacion)),
+                ),
+            )
+
+            val recuperada = repo.observarRutaDelDia(acopiadorId = "A-01", fecha = hoy).first()
+
+            assertNotNull(recuperada)
+            assertEquals(ubicacion, recuperada.paradas.single().ubicacion)
+        }
+    }
+
+    @Test
+    fun `una parada sin ubicacion la recupera como null`() {
+        runBlocking {
+            val repo = abrirRepositorio()
+            repo.asignarRuta(
+                RutaAcopio(
+                    id = "R-TEST-SIN-UBI",
+                    nombre = "Ruta sin ubicacion",
+                    acopiadorId = "A-01",
+                    centroSectorId = "CA-002",
+                    fecha = hoy,
+                    paradas = listOf(ParadaRuta(orden = 1, proveedorId = "P-027")),
+                ),
+            )
+
+            val recuperada = repo.observarRutaDelDia(acopiadorId = "A-01", fecha = hoy).first()
+
+            assertNotNull(recuperada)
+            assertEquals(null, recuperada.paradas.single().ubicacion)
         }
     }
 }

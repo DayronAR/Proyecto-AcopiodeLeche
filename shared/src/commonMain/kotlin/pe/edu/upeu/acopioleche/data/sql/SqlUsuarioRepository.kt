@@ -37,6 +37,9 @@ class SqlUsuarioRepository(
     override suspend fun buscarPorNombreUsuario(nombreUsuario: String): Usuario? =
         queries.selectPorNombreUsuario(nombreUsuario).executeAsOneOrNull()?.toDomain()
 
+    override suspend fun buscarPorId(usuarioId: String): Usuario? =
+        queries.selectPorId(usuarioId).executeAsOneOrNull()?.toDomain()
+
     override suspend fun registrarIntentoFallido(usuarioId: String, momento: Instant) {
         val actual = queries.selectPorId(usuarioId).executeAsOneOrNull() ?: return
         queries.actualizarIntentoFallido(
@@ -54,6 +57,10 @@ class SqlUsuarioRepository(
         queries.reiniciarIntentos(usuarioId)
     }
 
+    override suspend fun guardarUsuarioRemoto(usuario: Usuario) {
+        insertar(usuario)
+    }
+
     private fun insertar(usuario: Usuario) {
         queries.insertar(
             id = usuario.id,
@@ -66,6 +73,7 @@ class SqlUsuarioRepository(
             intentosFallidos = usuario.intentosFallidos.toLong(),
             ultimoIntentoFallidoEn = usuario.ultimoIntentoFallidoEn?.toString(),
             proveedorId = usuario.proveedorId,
+            autenticadoRemotamente = if (usuario.autenticadoRemotamente) 1L else 0L,
         )
     }
 
@@ -80,6 +88,7 @@ class SqlUsuarioRepository(
             proveedorId = proveedorId,
             intentosFallidos = intentosFallidos.toInt(),
             ultimoIntentoFallidoEn = ultimoIntentoFallidoEn?.let { Instant.parse(it) },
+            autenticadoRemotamente = autenticadoRemotamente != 0L,
         )
 
     private fun seed(): List<Usuario> =

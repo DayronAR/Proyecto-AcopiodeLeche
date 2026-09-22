@@ -1,0 +1,19 @@
+-- Catálogo global de rangos fisicoquímicos (RF-04/RF-05), poblado por la bajada
+-- (`/api/v1/sync/bajada`, docs/api-contrato.md). Sin baja lógica: el contrato no define un campo
+-- `activo` para esta entidad (ver "Baja lógica por entidad" en el contrato).
+CREATE TABLE RangoCalidadEntity (
+    id TEXT NOT NULL PRIMARY KEY,
+    parametro TEXT NOT NULL,
+    rangoMin REAL NOT NULL,
+    rangoMax REAL NOT NULL
+);
+
+selectTodos:
+SELECT * FROM RangoCalidadEntity;
+
+insertar:
+INSERT OR REPLACE INTO RangoCalidadEntity(id, parametro, rangoMin, rangoMax)
+VALUES (?, ?, ?, ?);
+
+contarFilas:
+SELECT COUNT(*) FROM RangoCalidadEntity;

@@ -16,6 +16,7 @@ import androidx.compose.ui.window.application
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import pe.edu.upeu.acopioleche.data.auth.DesktopTokenStorage
 import pe.edu.upeu.acopioleche.data.sqldelight.DesktopDatabaseDriverFactory
 import pe.edu.upeu.acopioleche.data.sync.DesktopConnectivityObserver
 import pe.edu.upeu.acopioleche.di.ServiceLocator
@@ -31,9 +32,11 @@ fun main() = application {
     ServiceLocator.init(
         driverFactory = DesktopDatabaseDriverFactory(),
         connectivityObserver = DesktopConnectivityObserver(),
+        tokenStorage = DesktopTokenStorage(),
         // Desktop corre siempre en la misma máquina que "php artisan serve" en desarrollo — a
         // diferencia de Android (emulador/celular físico), no hay IP de equipo que configurar.
         baseUrlBackend = "http://localhost:8000/api",
+        baseUrlV1Backend = "http://localhost:8000/api/v1",
     )
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     Window(onCloseRequest = ::exitApplication, title = "AcopioLeche — Desktop (exploratorio)") {

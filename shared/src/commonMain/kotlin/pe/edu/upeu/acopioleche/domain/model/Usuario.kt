@@ -19,6 +19,10 @@ data class Usuario(
     val proveedorId: String? = null,
     val intentosFallidos: Int = 0,
     val ultimoIntentoFallidoEn: Instant? = null,
+    // Fase 2 (login remoto, docs/api-contrato.md): true una vez que este usuario inició sesión
+    // con éxito contra el servidor en ESTE dispositivo — habilita el login sin conexión posterior
+    // para la misma cuenta (RN de la fase). false para las cuentas demo del seed local.
+    val autenticadoRemotamente: Boolean = false,
 ) {
     init {
         require(nombreUsuario.isNotBlank()) { "El nombre de usuario no puede estar vacío" }

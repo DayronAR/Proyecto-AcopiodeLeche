@@ -67,6 +67,10 @@ fun LoginScreen(
             scope = scope,
             usuarioRepository = ServiceLocator.usuarioRepository,
             reglasNegocio = ServiceLocator.reglasNegocio,
+            authApi = ServiceLocator.authApiV1,
+            sesionManager = ServiceLocator.sesionManager,
+            bajadaSyncManager = ServiceLocator.bajadaSyncManager,
+            dispositivo = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
         )
     }
     val uiState by viewModel.uiState.collectAsState()

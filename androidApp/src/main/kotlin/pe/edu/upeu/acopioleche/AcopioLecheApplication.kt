@@ -3,6 +3,7 @@ package pe.edu.upeu.acopioleche
 import android.app.Application
 import java.io.File
 import org.osmdroid.config.Configuration
+import pe.edu.upeu.acopioleche.data.auth.AndroidTokenStorage
 import pe.edu.upeu.acopioleche.data.sqldelight.AndroidDatabaseDriverFactory
 import pe.edu.upeu.acopioleche.data.sync.AndroidConnectivityObserver
 import pe.edu.upeu.acopioleche.di.ServiceLocator
@@ -13,9 +14,12 @@ class AcopioLecheApplication : Application() {
         ServiceLocator.init(
             driverFactory = AndroidDatabaseDriverFactory(context = this),
             connectivityObserver = AndroidConnectivityObserver(context = this),
+            tokenStorage = AndroidTokenStorage(context = this),
             baseUrlBackend = resolverBaseUrlBackend(),
+            baseUrlV1Backend = resolverBaseUrlV1Backend(),
         )
         configurarOsmdroid()
+        programarSincronizacionPeriodica(context = this)
     }
 
     /**

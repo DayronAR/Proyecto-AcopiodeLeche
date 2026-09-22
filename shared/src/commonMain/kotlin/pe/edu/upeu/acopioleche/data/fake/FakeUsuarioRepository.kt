@@ -25,6 +25,9 @@ class FakeUsuarioRepository : UsuarioRepository {
     override suspend fun buscarPorNombreUsuario(nombreUsuario: String): Usuario? =
         usuarios.value.find { it.nombreUsuario.equals(nombreUsuario, ignoreCase = true) }
 
+    override suspend fun buscarPorId(usuarioId: String): Usuario? =
+        usuarios.value.find { it.id == usuarioId }
+
     override suspend fun registrarIntentoFallido(usuarioId: String, momento: Instant) {
         actualizar(usuarioId = usuarioId) { usuario ->
             usuario.copy(intentosFallidos = usuario.intentosFallidos + 1, ultimoIntentoFallidoEn = momento)
@@ -41,6 +44,10 @@ class FakeUsuarioRepository : UsuarioRepository {
         actualizar(usuarioId = usuarioId) { usuario ->
             usuario.copy(intentosFallidos = 0, ultimoIntentoFallidoEn = null)
         }
+    }
+
+    override suspend fun guardarUsuarioRemoto(usuario: Usuario) {
+        _usuarios.value = _usuarios.value.filterNot { it.id == usuario.id } + usuario
     }
 
     private fun actualizar(usuarioId: String, transformar: (Usuario) -> Usuario) {

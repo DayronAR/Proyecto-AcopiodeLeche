@@ -10,7 +10,10 @@ import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
 import kotlin.time.Clock
 import pe.edu.upeu.acopioleche.data.sqldelight.AcopioLecheDatabase
+import pe.edu.upeu.acopioleche.domain.model.ContrasenaHash
 import pe.edu.upeu.acopioleche.domain.model.RolUsuario
+import pe.edu.upeu.acopioleche.domain.model.Usuario
+import pe.edu.upeu.acopioleche.domain.service.PasswordHasher
 
 /**
  * Verifica la persistencia real de cuentas de usuario y control de intentos fallidos (RF-01, RNF-02, RNF-03)
@@ -94,6 +97,65 @@ class SqlUsuarioRepositoryTest {
 
             assertNotNull(acopiador)
             assertEquals(1, acopiador.intentosFallidos)
+        }
+    }
+
+    @Test
+    fun buscarPorIdEncuentraUnaCuentaSemillaPorSuId() {
+        runBlocking {
+            val repo = abrirRepositorio()
+
+            val acopiador = repo.buscarPorId("A-01")
+
+            assertNotNull(acopiador)
+            assertEquals("jmamani", acopiador.nombreUsuario)
+        }
+    }
+
+    @Test
+    fun guardarUsuarioRemotoInsertaUnUsuarioNuevoConAutenticadoRemotamenteEnTrue() {
+        runBlocking {
+            val repo = abrirRepositorio()
+            val usuarioRemoto = Usuario(
+                id = "SRV-UUID-001",
+                nombreUsuario = "nquispe",
+                contrasena = PasswordHasher.hash("ClaveDelServidor2026"),
+                rol = RolUsuario.ACOPIADOR,
+                nombreCompleto = "Nemesio Quispe",
+                centroAcopioId = "CA-003",
+                autenticadoRemotamente = true,
+            )
+
+            repo.guardarUsuarioRemoto(usuarioRemoto)
+
+            val guardado = repo.buscarPorId("SRV-UUID-001")
+            assertNotNull(guardado)
+            assertEquals("Nemesio Quispe", guardado.nombreCompleto)
+            assertEquals(true, guardado.autenticadoRemotamente)
+        }
+    }
+
+    @Test
+    fun guardarUsuarioRemotoSobreescribeUnUsuarioExistenteConElMismoId() {
+        runBlocking {
+            val repo = abrirRepositorio()
+            val actualizado = Usuario(
+                id = "A-01",
+                nombreUsuario = "jmamani",
+                contrasena = ContrasenaHash(hash = "otro-hash", sal = "otra-sal"),
+                rol = RolUsuario.ACOPIADOR,
+                nombreCompleto = "Juan Mamani Actualizado",
+                centroAcopioId = "CA-001",
+                autenticadoRemotamente = true,
+            )
+
+            repo.guardarUsuarioRemoto(actualizado)
+
+            val guardado = repo.buscarPorId("A-01")
+            assertNotNull(guardado)
+            assertEquals("Juan Mamani Actualizado", guardado.nombreCompleto)
+            assertEquals("CA-001", guardado.centroAcopioId)
+            assertEquals(true, guardado.autenticadoRemotamente)
         }
     }
 }

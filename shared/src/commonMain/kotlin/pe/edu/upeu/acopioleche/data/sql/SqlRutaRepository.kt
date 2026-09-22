@@ -16,11 +16,13 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import pe.edu.upeu.acopioleche.data.sqldelight.AcopioLecheDatabase
+import pe.edu.upeu.acopioleche.data.sqldelight.ParadaRutaEntity
 import pe.edu.upeu.acopioleche.domain.model.EstadoParada
 import pe.edu.upeu.acopioleche.domain.model.EstadoRuta
 import pe.edu.upeu.acopioleche.domain.model.ParadaRuta
 import pe.edu.upeu.acopioleche.domain.model.ResultadoEliminacionRuta
 import pe.edu.upeu.acopioleche.domain.model.RutaAcopio
+import pe.edu.upeu.acopioleche.domain.model.UbicacionParada
 import pe.edu.upeu.acopioleche.domain.repository.RutaRepository
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -43,7 +45,7 @@ class SqlRutaRepository(
                             acopiadorId = entidad.acopiadorId,
                             centroSectorId = entidad.centroSectorId,
                             fecha = LocalDate.parse(entidad.fecha),
-                            paradas = paradas.map { ParadaRuta(it.orden.toInt(), it.proveedorId, EstadoParada.valueOf(it.estadoParada)) },
+                            paradas = paradas.map { it.toDomain() },
                             estado = EstadoRuta.valueOf(entidad.estado),
                             volumenDescargadoLitros = entidad.volumenDescargadoLitros,
                             fechaHoraCierre = entidad.fechaHoraCierre?.let { LocalDateTime.parse(it) },
@@ -65,7 +67,7 @@ class SqlRutaRepository(
                             acopiadorId = e.acopiadorId,
                             centroSectorId = e.centroSectorId,
                             fecha = LocalDate.parse(e.fecha),
-                            paradas = paradas.map { ParadaRuta(it.orden.toInt(), it.proveedorId, EstadoParada.valueOf(it.estadoParada)) },
+                            paradas = paradas.map { it.toDomain() },
                             estado = EstadoRuta.valueOf(e.estado),
                             volumenDescargadoLitros = e.volumenDescargadoLitros,
                             fechaHoraCierre = e.fechaHoraCierre?.let { LocalDateTime.parse(it) },
@@ -151,8 +153,29 @@ class SqlRutaRepository(
                     orden = parada.orden.toLong(),
                     proveedorId = parada.proveedorId,
                     estadoParada = parada.estadoParada.name,
+                    ubicacionId = parada.ubicacion?.id,
+                    ubicacionNombre = parada.ubicacion?.nombre,
+                    ubicacionLatitud = parada.ubicacion?.latitud,
+                    ubicacionLongitud = parada.ubicacion?.longitud,
+                    ubicacionReferencia = parada.ubicacion?.referencia,
                 )
             }
         }
     }
+
+    private fun ParadaRutaEntity.toDomain(): ParadaRuta =
+        ParadaRuta(
+            orden = orden.toInt(),
+            proveedorId = proveedorId,
+            estadoParada = EstadoParada.valueOf(estadoParada),
+            ubicacion = ubicacionId?.let { id ->
+                UbicacionParada(
+                    id = id,
+                    nombre = ubicacionNombre.orEmpty(),
+                    latitud = ubicacionLatitud ?: 0.0,
+                    longitud = ubicacionLongitud ?: 0.0,
+                    referencia = ubicacionReferencia,
+                )
+            },
+        )
 }

@@ -8,4 +8,8 @@ data class CentroAcopio(
     val activo: Boolean,
     val capacidadTanqueLitros: Double,
     val tipoCentro: TipoCentroAcopio = TipoCentroAcopio.CENTRO_SECTOR,
+    // EXTENSIÓN — solo viene del servidor (bajada, docs/api-contrato.md); opcional porque ningún
+    // centro creado antes de esa fase del backend tiene coordenadas.
+    val latitud: Double? = null,
+    val longitud: Double? = null,
 )
