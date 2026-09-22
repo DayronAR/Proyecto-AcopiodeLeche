@@ -70,6 +70,16 @@ fun SeleccionarProveedorScreen(
                 )
             }
             item { SectionLabel(texto = "Proveedores de la ruta · ${uiState.proveedores.size}") }
+            if (uiState.proveedores.isEmpty()) {
+                item {
+                    Text(
+                        text = "Todavía no tienes una ruta asignada para hoy. Pídele al administrador " +
+                            "que te asigne la ruta del día para poder registrar entregas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextoSecundario,
+                    )
+                }
+            }
             items(uiState.proveedoresFiltrados) { proveedor ->
                 Card(
                     onClick = { alSeleccionar(proveedor.id) },
