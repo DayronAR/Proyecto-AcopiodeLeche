@@ -51,7 +51,7 @@ class SqlProveedorRepositoryTest {
         return SqlProveedorRepository(AcopioLecheDatabase(driver))
     }
 
-    private fun proveedor(id: String, nombre: String) = Proveedor(
+    private fun proveedor(id: String, nombre: String, latitud: Double? = null, longitud: Double? = null) = Proveedor(
         id = id,
         nombre = nombre,
         documento = "00000000",
@@ -60,6 +60,8 @@ class SqlProveedorRepositoryTest {
         entregaDirectaEnPlanta = false,
         numeroVacas = 1,
         calificacion = CalificacionProveedor.A,
+        latitud = latitud,
+        longitud = longitud,
     )
 
     @Test
@@ -113,4 +115,98 @@ class SqlProveedorRepositoryTest {
 
     /** Reinterpreta un `LocalDateTime` como si fuera un instante UTC, para poder restarlos. */
     private fun LocalDateTime.toInstantUtc() = this.toInstant(TimeZone.UTC)
+
+    // --- Ubicación (Fase mapas, ver 6.sqm) ---
+    // Estas pruebas corren contra el esquema completo creado por Schema.create(), que aplica
+    // 1.sqm..6.sqm en orden — si 6.sqm estuviera mal escrito (columna faltante, tipo incorrecto),
+    // Schema.create() fallaría antes de llegar a ejecutar el test.
+
+    @Test
+    fun `guardar persiste latitud y longitud y se recuperan intactas`() = runBlocking {
+        val repo = abrirRepositorio()
+
+        repo.guardar(proveedor(id = "P-910", nombre = "Con Ubicacion", latitud = -15.75, longitud = -69.95))
+
+        val guardado = repo.observarProveedores().first().single { it.id == "P-910" }
+        assertEquals(-15.75, guardado.latitud)
+        assertEquals(-69.95, guardado.longitud)
+    }
+
+    @Test
+    fun `un proveedor guardado sin ubicacion persiste latitud y longitud nulas`() = runBlocking {
+        val repo = abrirRepositorio()
+
+        repo.guardar(proveedor(id = "P-911", nombre = "Sin Ubicacion"))
+
+        val guardado = repo.observarProveedores().first().single { it.id == "P-911" }
+        assertEquals(null, guardado.latitud)
+        assertEquals(null, guardado.longitud)
+    }
+
+    @Test
+    fun `actualizar reemplaza la ubicacion de un proveedor existente`() = runBlocking {
+        val repo = abrirRepositorio()
+        repo.guardar(proveedor(id = "P-912", nombre = "Reubicado", latitud = -15.70, longitud = -69.90))
+
+        val actual = repo.observarProveedores().first().single { it.id == "P-912" }
+        repo.actualizar(actual.copy(latitud = -15.80, longitud = -70.00))
+
+        val actualizado = repo.observarProveedores().first().single { it.id == "P-912" }
+        assertEquals(-15.80, actualizado.latitud)
+        assertEquals(-70.00, actualizado.longitud)
+    }
+
+    @Test
+    fun `aplicarCambioRemoto sobre un proveedor ya sincronizado NO borra su ubicacion local`() = runBlocking {
+        // Reproduce el ciclo real de ProveedorSyncManager: guardar (queda pendiente) ->
+        // marcarSincronizado (lo que hace el push al confirmar el alta/edición) -> aplicarCambioRemoto
+        // con el listado completo del pull, que corre SIEMPRE, no solo cuando algo cambió. El DTO
+        // remoto nunca trae latitud/longitud (ProveedorMapper/ProveedorDto no las serializan
+        // todavía) — sin este resguardo, cada ciclo de sincronización borraba la ubicación que el
+        // usuario acababa de guardar desde el formulario.
+        val repo = abrirRepositorio()
+        repo.guardar(proveedor(id = "P-913", nombre = "Con Ubicacion Sincronizada", latitud = -15.75, longitud = -69.95))
+        repo.marcarSincronizado(id = "P-913", actualizadoEn = Clock.System.now().toLocalDateTime(TimeZone.UTC))
+
+        // Mismo proveedor tal como lo devuelve ProveedorDto.toDomain(): sin latitud/longitud.
+        val comoLoDevuelveElServidor = proveedor(id = "P-913", nombre = "Con Ubicacion Sincronizada")
+        repo.aplicarCambioRemoto(comoLoDevuelveElServidor, Clock.System.now().toLocalDateTime(TimeZone.UTC))
+
+        val resultado = repo.observarProveedores().first().single { it.id == "P-913" }
+        assertEquals(-15.75, resultado.latitud)
+        assertEquals(-69.95, resultado.longitud)
+    }
+
+    @Test
+    fun `aplicarCambioRemoto mas reciente que gana la edicion local NO borra la ubicacion local`() = runBlocking {
+        val repo = abrirRepositorio()
+        repo.guardar(proveedor(id = "P-914", nombre = "Local Viejo Con Ubicacion", latitud = -15.75, longitud = -69.95))
+
+        val actualizadoEnRemotoMasNuevo = Clock.System.now().plus(2.hours).toLocalDateTime(TimeZone.UTC)
+        repo.aplicarCambioRemoto(proveedor(id = "P-914", nombre = "Remoto Reciente Sin Ubicacion"), actualizadoEnRemotoMasNuevo)
+
+        val resultado = repo.observarProveedores().first().single { it.id == "P-914" }
+        assertEquals("Remoto Reciente Sin Ubicacion", resultado.nombre)
+        assertEquals(-15.75, resultado.latitud)
+        assertEquals(-69.95, resultado.longitud)
+    }
+
+    @Test
+    fun `aplicarCambioRemoto SI reemplaza la ubicacion cuando el remoto trae una propia`() = runBlocking {
+        // Blinda contra una futura Fase donde el backend sí envíe coordenadas: en ese caso, un
+        // valor remoto explícito debe ganar como cualquier otro campo, no quedar congelado en el
+        // valor local para siempre.
+        val repo = abrirRepositorio()
+        repo.guardar(proveedor(id = "P-915", nombre = "Con Ubicacion Vieja", latitud = -15.70, longitud = -69.90))
+        repo.marcarSincronizado(id = "P-915", actualizadoEn = Clock.System.now().toLocalDateTime(TimeZone.UTC))
+
+        repo.aplicarCambioRemoto(
+            proveedor(id = "P-915", nombre = "Con Ubicacion Vieja", latitud = -16.00, longitud = -70.50),
+            Clock.System.now().toLocalDateTime(TimeZone.UTC),
+        )
+
+        val resultado = repo.observarProveedores().first().single { it.id == "P-915" }
+        assertEquals(-16.00, resultado.latitud)
+        assertEquals(-70.50, resultado.longitud)
+    }
 }

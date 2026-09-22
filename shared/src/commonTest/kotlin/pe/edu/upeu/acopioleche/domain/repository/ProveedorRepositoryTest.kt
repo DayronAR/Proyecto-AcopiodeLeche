@@ -58,6 +58,29 @@ class ProveedorRepositoryTest {
     }
 
     @Test
+    fun `guardar conserva la ubicacion de un proveedor nuevo`() {
+        runBlocking {
+            val nuevo = Proveedor(
+                id = "P-998",
+                nombre = "Con Ubicacion",
+                documento = "44332212",
+                telefono = "951000112",
+                sector = Sector.SUR,
+                entregaDirectaEnPlanta = false,
+                numeroVacas = 4,
+                calificacion = CalificacionProveedor.B,
+                latitud = -15.75,
+                longitud = -69.95,
+            )
+            repository.guardar(nuevo)
+            val guardado = repository.observarProveedores().first().find { it.id == "P-998" }
+            assertNotNull(guardado)
+            assertEquals(-15.75, guardado.latitud)
+            assertEquals(-69.95, guardado.longitud)
+        }
+    }
+
+    @Test
     fun eliminarRemueveUnProveedorPorId() {
         runBlocking {
             val actual = repository.observarProveedores().first().first()

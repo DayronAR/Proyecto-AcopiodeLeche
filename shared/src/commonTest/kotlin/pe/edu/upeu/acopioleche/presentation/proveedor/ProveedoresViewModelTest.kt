@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import pe.edu.upeu.acopioleche.data.fake.FakeEntregaRepository
@@ -40,6 +41,38 @@ class ProveedoresViewModelTest {
         val estado = viewModel.uiState.value
         assertIs<UiState.Exito<ProveedoresUiState>>(estado)
         assertTrue(estado.datos.proveedores.isNotEmpty())
+    }
+
+    @Test
+    fun `uiState traslada la ubicacion del proveedor a ProveedorConEntregas`() = runBlocking {
+        val proveedorRepository = FakeProveedorRepository()
+        val viewModel = ProveedoresViewModel(
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            proveedorRepository = proveedorRepository,
+            entregaRepository = FakeEntregaRepository(),
+        )
+
+        val original = proveedorRepository.observarProveedores().first().first()
+        proveedorRepository.actualizar(original.copy(latitud = -15.75, longitud = -69.95))
+
+        val estado = viewModel.uiState.value
+        assertIs<UiState.Exito<ProveedoresUiState>>(estado)
+        val conUbicacion = estado.datos.proveedores.single { it.id == original.id }
+        assertEquals(expected = -15.75, actual = conUbicacion.latitud)
+        assertEquals(expected = -69.95, actual = conUbicacion.longitud)
+    }
+
+    @Test
+    fun `un proveedor sin ubicacion llega con latitud y longitud nulas`() = runBlocking {
+        val viewModel = ProveedoresViewModel(
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            proveedorRepository = FakeProveedorRepository(),
+            entregaRepository = FakeEntregaRepository(),
+        )
+
+        val estado = viewModel.uiState.value
+        assertIs<UiState.Exito<ProveedoresUiState>>(estado)
+        assertTrue(estado.datos.proveedores.all { it.latitud == null && it.longitud == null })
     }
 
     @Test

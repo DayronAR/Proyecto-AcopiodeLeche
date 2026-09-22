@@ -20,4 +20,6 @@ data class ProveedorConEntregas(
     val entregaDirectaEnPlanta: Boolean = false,
     /** true = hay un alta/edición/baja local que todavía no confirmó el backend. */
     val pendienteSync: Boolean = false,
+    val latitud: Double? = null,
+    val longitud: Double? = null,
 )

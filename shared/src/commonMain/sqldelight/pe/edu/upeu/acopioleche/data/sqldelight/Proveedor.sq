@@ -23,7 +23,11 @@ CREATE TABLE ProveedorEntity (
     -- datos (4xx: validación, conflicto, FK) — ver ProveedorSyncManager. NULL mientras no haya
     -- ningún error, o después de limpiarlo (editar el proveedor o reintentar explícitamente).
     -- Mismo campo y mismo criterio que EntregaEntity.errorSincronizacion.
-    errorSincronizacion TEXT
+    errorSincronizacion TEXT,
+    -- Ubicación (Fase mapas, ver 6.sqm): opcionales, NULL en todo proveedor creado antes de esta
+    -- migración o cuyo GPS no se usó al guardar. Nunca se exige a nivel de aplicación.
+    latitud REAL,
+    longitud REAL
 );
 
 -- Ruta de reparto: qué proveedores atiende cada acopiador. La versión en memoria
@@ -63,8 +67,8 @@ SELECT * FROM ProveedorEntity WHERE errorSincronizacion IS NOT NULL;
 -- limpia un error de sincronización previo, porque implica que el proveedor ya no es exactamente
 -- el mismo que el servidor rechazó.
 insertar:
-INSERT OR REPLACE INTO ProveedorEntity(id, nombre, documento, telefono, sector, entregaDirectaEnPlanta, numeroVacas, calificacion, activo, synced, pendingAction, updatedAt, deleted, errorSincronizacion)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL);
+INSERT OR REPLACE INTO ProveedorEntity(id, nombre, documento, telefono, sector, entregaDirectaEnPlanta, numeroVacas, calificacion, activo, synced, pendingAction, updatedAt, deleted, errorSincronizacion, latitud, longitud)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?);
 
 marcarSincronizado:
 UPDATE ProveedorEntity SET synced = 1, pendingAction = NULL, updatedAt = :updatedAt, errorSincronizacion = NULL WHERE id = :id;
