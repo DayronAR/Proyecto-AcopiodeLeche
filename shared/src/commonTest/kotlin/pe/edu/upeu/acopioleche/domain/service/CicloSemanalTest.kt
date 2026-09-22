@@ -3,6 +3,7 @@ package pe.edu.upeu.acopioleche.domain.service
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 
@@ -70,5 +71,42 @@ class CicloSemanalTest {
             val reconstruida = CicloSemanal.inicioDeSemana(fecha).plus(CicloSemanal.indiceEnCiclo(fecha), DateTimeUnit.DAY)
             assertEquals(expected = fecha, actual = reconstruida, message = "offset $offset")
         }
+    }
+
+    @Test
+    fun `el ciclo se mantiene correcto al cruzar de un mes a otro`() {
+        var fecha = LocalDate(2026, 1, 25)
+        repeat(20) {
+            val inicio = CicloSemanal.inicioDeSemana(fecha)
+            assertEquals(expected = DayOfWeek.THURSDAY, actual = inicio.dayOfWeek, message = "fecha=$fecha inicio=$inicio")
+            assertEquals(
+                expected = fecha,
+                actual = inicio.plus(CicloSemanal.indiceEnCiclo(fecha), DateTimeUnit.DAY),
+                message = "fecha=$fecha",
+            )
+            fecha = fecha.plus(1, DateTimeUnit.DAY)
+        }
+    }
+
+    @Test
+    fun `el ciclo se mantiene correcto al cruzar de un anio a otro`() {
+        var fecha = LocalDate(2026, 12, 25)
+        repeat(20) {
+            val inicio = CicloSemanal.inicioDeSemana(fecha)
+            assertEquals(expected = DayOfWeek.THURSDAY, actual = inicio.dayOfWeek, message = "fecha=$fecha inicio=$inicio")
+            assertEquals(
+                expected = fecha,
+                actual = inicio.plus(CicloSemanal.indiceEnCiclo(fecha), DateTimeUnit.DAY),
+                message = "fecha=$fecha",
+            )
+            fecha = fecha.plus(1, DateTimeUnit.DAY)
+        }
+    }
+
+    @Test
+    fun `fechaDePago tambien cruza correctamente de diciembre a enero`() {
+        val juevesDeInicio = LocalDate(2026, 12, 31)
+
+        assertEquals(expected = LocalDate(2027, 1, 8), actual = CicloSemanal.fechaDePago(juevesDeInicio))
     }
 }
