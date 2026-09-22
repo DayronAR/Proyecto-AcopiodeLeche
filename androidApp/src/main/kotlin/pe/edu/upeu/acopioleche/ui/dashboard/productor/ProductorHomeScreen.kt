@@ -142,7 +142,7 @@ fun ProductorHomeScreen(
                                     color = TextoSecundario,
                                 )
                             }
-                            Text(text = "S/ ${liq.montoFinal}", style = MaterialTheme.typography.titleLarge, color = VerdeOscuro)
+                            Text(text = "S/ ${"%.2f".format(liq.montoFinal)}", style = MaterialTheme.typography.titleLarge, color = VerdeOscuro)
                         }
                         HorizontalDivider()
                         Text(

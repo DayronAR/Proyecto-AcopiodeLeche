@@ -101,8 +101,8 @@ fun PagosHomeScreen(
                 AppCard {
                     SectionLabel(texto = "Resumen de Liquidaciones de la Semana")
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        StatTile(valor = "S/ ${uiState.totalMontoPagadoSemana}", etiqueta = "total pagado", modifier = Modifier.weight(1f))
-                        StatTile(valor = "S/ ${uiState.totalMontoPendienteSemana}", etiqueta = "total pendiente", color = RojoAlerta, modifier = Modifier.weight(1f))
+                        StatTile(valor = "S/ ${"%.2f".format(uiState.totalMontoPagadoSemana)}", etiqueta = "total pagado", modifier = Modifier.weight(1f))
+                        StatTile(valor = "S/ ${"%.2f".format(uiState.totalMontoPendienteSemana)}", etiqueta = "total pendiente", color = RojoAlerta, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -136,7 +136,7 @@ fun PagosHomeScreen(
                                 color = TextoSecundario,
                             )
                         }
-                        EstadoBadge(texto = "S/ ${precio.precioPorLitro} / L", color = VerdeOscuro, colorFondo = VerdeSuaveFondo)
+                        EstadoBadge(texto = "S/ ${"%.2f".format(precio.precioPorLitro)} / L", color = VerdeOscuro, colorFondo = VerdeSuaveFondo)
                     }
                 }
             }
@@ -174,7 +174,7 @@ fun PagosHomeScreen(
                                 color = TextoSecundario,
                             )
                         }
-                        Text(text = "S/ ${liq.montoFinal}", style = MaterialTheme.typography.titleLarge, color = VerdeOscuro)
+                        Text(text = "S/ ${"%.2f".format(liq.montoFinal)}", style = MaterialTheme.typography.titleLarge, color = VerdeOscuro)
                     }
                     HorizontalDivider()
 
@@ -205,7 +205,7 @@ fun PagosHomeScreen(
                 title = { Text("Registrar Pago Manual (RN-21)") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Liquidación #${liq.id} · Monto: S/ ${liq.montoFinal}")
+                        Text("Liquidación #${liq.id} · Monto: S/ ${"%.2f".format(liq.montoFinal)}")
                         Text("Constancia de entrega presencial con fecha y hora.")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(

@@ -143,7 +143,7 @@ private fun LiquidacionRow(resumen: LiquidacionResumen) {
                 }
             }
             Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                Text(text = "S/ ${resumen.montoFinal}", style = MaterialTheme.typography.titleMedium, color = VerdeOscuro)
+                Text(text = "S/ ${"%.2f".format(resumen.montoFinal)}", style = MaterialTheme.typography.titleMedium, color = VerdeOscuro)
                 if (resumen.generada) {
                     EstadoBadge(texto = "Generada", color = VerdeOscuro, colorFondo = VerdeSuaveFondo)
                 } else {

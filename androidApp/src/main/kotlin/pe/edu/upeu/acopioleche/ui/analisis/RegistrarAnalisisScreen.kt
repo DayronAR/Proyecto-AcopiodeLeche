@@ -239,7 +239,7 @@ private fun SancionAplicadaCard(sancion: ResultadoSancion) {
         is ResultadoSancion.ReducirPrecioSemanal ->
             AmbarPendiente to "Primera adulteración: la entrega se acepta, pero se reduce el precio de toda la semana del proveedor."
         is ResultadoSancion.RetirarYMultar ->
-            RojoAlerta to "Segunda adulteración detectada: proveedor retirado del padrón + multa de S/ ${sancion.montoMulta}."
+            RojoAlerta to "Segunda adulteración detectada: proveedor retirado del padrón + multa de S/ ${"%.2f".format(sancion.montoMulta)}."
         is ResultadoSancion.RetirarInmediato ->
             RojoAlerta to "Adulteración ≥ 5%: proveedor retirado del padrón de inmediato, sin sanción progresiva."
     }
