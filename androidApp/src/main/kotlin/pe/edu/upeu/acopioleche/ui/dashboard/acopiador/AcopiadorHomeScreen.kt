@@ -43,6 +43,7 @@ import pe.edu.upeu.acopioleche.ui.components.AppCard
 import pe.edu.upeu.acopioleche.ui.components.AppTopBar
 import pe.edu.upeu.acopioleche.ui.components.EntregaRow
 import pe.edu.upeu.acopioleche.ui.components.EstadoBadge
+import pe.edu.upeu.acopioleche.ui.theme.TextoSecundario
 import pe.edu.upeu.acopioleche.ui.components.SectionLabel
 import pe.edu.upeu.acopioleche.ui.components.StatTile
 import pe.edu.upeu.acopioleche.ui.components.TopBarChip
@@ -200,8 +201,18 @@ fun AcopiadorHomeScreen(
 
             item { SectionLabel(texto = "Últimas entregas de hoy") }
 
-            items(uiState.ultimasEntregas) { entrega ->
-                EntregaRow(entrega = entrega)
+            if (uiState.ultimasEntregas.isEmpty()) {
+                item {
+                    Text(
+                        text = "Todavía no hay entregas registradas hoy.",
+                        color = TextoSecundario,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            } else {
+                items(uiState.ultimasEntregas) { entrega ->
+                    EntregaRow(entrega = entrega)
+                }
             }
         }
 
