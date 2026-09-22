@@ -117,7 +117,7 @@ fun AcopioLecheApp() {
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "AcopioLeche Rural",
+                                    text = "EcoLácteos Huata",
                                     color = Color.White,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold,
