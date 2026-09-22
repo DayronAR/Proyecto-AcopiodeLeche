@@ -54,7 +54,7 @@ fun ProveedorRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = proveedor.nombre, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    text = "${proveedor.sector} · ${proveedor.numeroVacas} vacas · ${proveedor.litrosHoy} L hoy",
+                    text = "${proveedor.sector} · ${proveedor.numeroVacas} vacas · ${"%.1f".format(proveedor.litrosHoy)} L hoy",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextoSecundario,
                 )

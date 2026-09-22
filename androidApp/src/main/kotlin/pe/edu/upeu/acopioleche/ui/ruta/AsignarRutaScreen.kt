@@ -274,7 +274,7 @@ fun AsignarRutaScreen(alVolver: () -> Unit) {
                     if (ruta.volumenDescargadoLitros != null) {
                         HorizontalDivider()
                         Text(
-                            text = "Descarga consolidada: ${ruta.volumenDescargadoLitros} L · Cierre: ${ruta.fechaHoraCierre}",
+                            text = "Descarga consolidada: ${"%.1f".format(ruta.volumenDescargadoLitros)} L · Cierre: ${ruta.fechaHoraCierre}",
                             style = MaterialTheme.typography.bodySmall,
                             color = VerdeOscuro,
                         )

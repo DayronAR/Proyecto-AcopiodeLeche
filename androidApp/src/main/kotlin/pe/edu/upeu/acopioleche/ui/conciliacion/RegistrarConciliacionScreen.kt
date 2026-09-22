@@ -60,12 +60,12 @@ fun RegistrarConciliacionScreen(
                 AppCard {
                     SectionLabel(texto = "Resultado")
                     Text(
-                        text = if (coincide) "El volumen coincide" else "Diferencia detectada: $diferencia L",
+                        text = if (coincide) "El volumen coincide" else "Diferencia detectada: ${"%.1f".format(diferencia)} L",
                         style = MaterialTheme.typography.titleMedium,
                         color = if (coincide) VerdeOscuro else RojoAlerta,
                     )
                     Text(
-                        text = "Campo: ${uiState.volumenCampoLitros} L · Planta: ${uiState.volumenPlanta} L",
+                        text = "Campo: ${"%.1f".format(uiState.volumenCampoLitros)} L · Planta: ${"%.1f".format(uiState.volumenPlanta)} L",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextoSecundario,
                     )
@@ -78,7 +78,7 @@ fun RegistrarConciliacionScreen(
             } else {
                 AppCard {
                     SectionLabel(texto = "Volumen registrado en campo")
-                    Text(text = "${uiState.volumenCampoLitros} L", style = MaterialTheme.typography.headlineSmall)
+                    Text(text = "${"%.1f".format(uiState.volumenCampoLitros)} L", style = MaterialTheme.typography.headlineSmall)
                 }
                 AppCard {
                     SectionLabel(texto = "Volumen medido al descargar en planta")

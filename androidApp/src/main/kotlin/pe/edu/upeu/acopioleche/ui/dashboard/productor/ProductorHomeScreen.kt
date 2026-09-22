@@ -82,8 +82,8 @@ fun ProductorHomeScreen(
                 AppCard {
                     SectionLabel(texto = "Resumen de acopio de leche (RF-37)")
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        StatTile(valor = "${uiState.litrosHoy} L", etiqueta = "leche entregada hoy", modifier = Modifier.weight(1f))
-                        StatTile(valor = "${uiState.litrosAcumuladoSemana} L", etiqueta = "acumulado semanal", modifier = Modifier.weight(1f))
+                        StatTile(valor = "${"%.1f".format(uiState.litrosHoy)} L", etiqueta = "leche entregada hoy", modifier = Modifier.weight(1f))
+                        StatTile(valor = "${"%.1f".format(uiState.litrosAcumuladoSemana)} L", etiqueta = "acumulado semanal", modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -137,7 +137,7 @@ fun ProductorHomeScreen(
                             Column {
                                 Text(text = "Semana del ${liq.semanaInicio}", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    text = "${liq.litrosAceptados} L aceptados · Pago: ${liq.fechaPago}",
+                                    text = "${"%.1f".format(liq.litrosAceptados)} L aceptados · Pago: ${liq.fechaPago}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextoSecundario,
                                 )

@@ -83,7 +83,7 @@ fun AnalisisCalidadScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(text = pendiente.nombreProveedor, style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    text = "${pendiente.entregaId} · ${pendiente.volumenLitros} L",
+                                    text = "${pendiente.entregaId} · ${"%.1f".format(pendiente.volumenLitros)} L",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = TextoSecundario,
                                 )

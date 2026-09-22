@@ -67,7 +67,7 @@ fun EntregaRow(
                 RenderEstadoBadge(entrega.estado)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(text = "${entrega.volumenLitros} L", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(text = "${"%.1f".format(entrega.volumenLitros)} L", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = if (entrega.sincronizada) "enviado" else "en cola",
                     style = MaterialTheme.typography.labelSmall,
@@ -76,7 +76,8 @@ fun EntregaRow(
                 entrega.diferenciaLitros?.let { diferencia ->
                     if (diferencia != 0.0) {
                         Text(
-                            text = "planta: ${entrega.volumenPlantaLitros} L (${if (diferencia > 0) "+" else ""}$diferencia)",
+                            text = "planta: ${"%.1f".format(entrega.volumenPlantaLitros)} L " +
+                                "(${if (diferencia > 0) "+" else ""}${"%.1f".format(diferencia)})",
                             style = MaterialTheme.typography.labelSmall,
                             color = RojoAlerta,
                         )

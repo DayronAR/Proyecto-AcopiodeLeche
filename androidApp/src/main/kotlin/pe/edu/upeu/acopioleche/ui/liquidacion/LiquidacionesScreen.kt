@@ -130,7 +130,7 @@ private fun LiquidacionRow(resumen: LiquidacionResumen) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = resumen.nombreProveedor, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    text = "${resumen.litrosAceptados} L aceptados",
+                    text = "${"%.1f".format(resumen.litrosAceptados)} L aceptados",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextoSecundario,
                 )

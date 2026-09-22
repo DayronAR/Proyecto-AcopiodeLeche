@@ -95,7 +95,7 @@ fun EntregasDelDiaScreen(alVolver: () -> Unit) {
                         AppCard {
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 StatTile(
-                                    valor = "${datos.totalLitros}",
+                                    valor = "${"%.1f".format(datos.totalLitros)}",
                                     etiqueta = "litros · turno",
                                     modifier = Modifier.weight(1f),
                                 )

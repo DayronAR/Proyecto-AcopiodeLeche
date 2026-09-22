@@ -58,7 +58,7 @@ fun CentroCard(
         HorizontalDivider()
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             StatTile(valor = "${centro.numeroProveedores}", etiqueta = "proveedores", modifier = Modifier.weight(1f))
-            StatTile(valor = "${centro.litrosHoy}", etiqueta = "litros/día", modifier = Modifier.weight(1f))
+            StatTile(valor = "${"%.1f".format(centro.litrosHoy)}", etiqueta = "litros/día", modifier = Modifier.weight(1f))
             StatTile(valor = "${centro.numeroAcopiadores}", etiqueta = "acopiadores", modifier = Modifier.weight(1f))
         }
 

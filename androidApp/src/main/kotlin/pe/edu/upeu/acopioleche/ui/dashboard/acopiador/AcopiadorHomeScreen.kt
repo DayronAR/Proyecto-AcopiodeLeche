@@ -106,7 +106,7 @@ fun AcopiadorHomeScreen(
                 AppCard {
                     SectionLabel(texto = "Progreso del turno actual · $turnoTexto")
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        StatTile(valor = "${uiState.litrosHoy}", etiqueta = "litros hoy", modifier = Modifier.weight(1f))
+                        StatTile(valor = "${"%.1f".format(uiState.litrosHoy)}", etiqueta = "litros hoy", modifier = Modifier.weight(1f))
                         StatTile(valor = "${uiState.numeroEntregas}", etiqueta = "entregas", modifier = Modifier.weight(1f))
                         StatTile(
                             valor = "${uiState.numeroPendientes}",
@@ -221,7 +221,7 @@ fun AcopiadorHomeScreen(
                 onDismissRequest = { mostrarDialogoCierre = false },
                 title = { Text("¿Realizar Cierre de Ruta?") },
                 text = {
-                    Text("Se registrará UNA SOLA descarga con el volumen acumulado total de ${uiState.litrosHoy} L en el centro de sector. Esta acción finalizará el recorrido del acopiador para esta jornada.")
+                    Text("Se registrará UNA SOLA descarga con el volumen acumulado total de ${"%.1f".format(uiState.litrosHoy)} L en el centro de sector. Esta acción finalizará el recorrido del acopiador para esta jornada.")
                 },
                 confirmButton = {
                     Button(

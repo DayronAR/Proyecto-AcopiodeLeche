@@ -169,7 +169,7 @@ fun PagosHomeScreen(
                         Column {
                             Text(text = prov?.nombre ?: liq.proveedorId, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "Semana del ${liq.semanaInicio} · ${liq.litrosAceptados} L aceptados",
+                                text = "Semana del ${liq.semanaInicio} · ${"%.1f".format(liq.litrosAceptados)} L aceptados",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextoSecundario,
                             )

@@ -58,7 +58,7 @@ fun ConfirmacionEntregaContent(
             listOf(
                 "Folio local" to entrega.id,
                 "Proveedor" to entrega.codigoProveedor,
-                "Volumen" to "${entrega.volumenLitros} L",
+                "Volumen" to "${"%.1f".format(entrega.volumenLitros)} L",
                 "Porongos" to "${entrega.cantidadPorongos}",
             ).forEach { (etiqueta, valor) ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
