@@ -15,9 +15,8 @@ import kotlinx.serialization.Serializable
  * registro en sí está mal, reintentarlo tal cual nunca lo arregla) de error de servidor/red (5xx,
  * timeout, sin conexión — sí vale la pena reintentar más tarde). [esErrorDeDatos] afina esa
  * distinción para el caso de una ruta que no existe en el servidor desplegado (404 sin `errores`)
- * o un verbo no soportado (405): ver `EntregaSyncManager` para cómo la usa — `ProveedorSyncManager`
- * no la usa hoy (no atrapa `ValidacionRemotaException` por ítem, cualquier error aborta el ciclo
- * completo).
+ * o un verbo no soportado (405): tanto `EntregaSyncManager` como `ProveedorSyncManager` la usan
+ * de la misma forma, atrapando `ValidacionRemotaException` por ítem dentro del `forEach` del push.
  */
 class ValidacionRemotaException(
     message: String,

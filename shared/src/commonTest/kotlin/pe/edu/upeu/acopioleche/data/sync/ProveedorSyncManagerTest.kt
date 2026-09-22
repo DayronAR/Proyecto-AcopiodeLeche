@@ -267,6 +267,66 @@ class ProveedorSyncManagerTest {
     }
 
     @Test
+    fun `un 404 sin body de validacion corta el ciclo, no marca error permanente (ruta inexistente en el servidor)`() = runBlocking {
+        val repo = RepositorioFake(
+            pendientesIniciales = listOf(
+                CambioPendiente(proveedorDeEjemplo, AccionPendiente.CREAR, LocalDateTime(2026, 9, 10, 8, 0, 0)),
+                CambioPendiente(
+                    proveedorDeEjemplo.copy(id = "P-027", nombre = "Elías Cutipa Apaza"),
+                    AccionPendiente.CREAR,
+                    LocalDateTime(2026, 9, 10, 8, 0, 0),
+                ),
+            ),
+        )
+        val client = clienteMock(
+            MockEngine { request ->
+                when (request.method) {
+                    HttpMethod.Post -> respond("Not Found", HttpStatusCode.NotFound)
+                    else -> respond("[]", HttpStatusCode.OK, jsonHeaders())
+                }
+            },
+        )
+        val manager = ProveedorSyncManager(repo, ProveedorApi(client, baseUrl = { "http://test/api" }))
+
+        val resultado = manager.sincronizar()
+
+        assertNotNull(resultado.error)
+        assertEquals(0, resultado.enviados)
+        assertTrue(repo.sincronizados.isEmpty())
+        assertTrue(repo.erroresMarcados.isEmpty(), "un 404 de ruta inexistente no debe marcar el proveedor con error permanente")
+    }
+
+    @Test
+    fun `un 405 corta el ciclo, no marca error permanente (verbo no soportado por la ruta)`() = runBlocking {
+        val repo = RepositorioFake(
+            pendientesIniciales = listOf(
+                CambioPendiente(proveedorDeEjemplo, AccionPendiente.CREAR, LocalDateTime(2026, 9, 10, 8, 0, 0)),
+                CambioPendiente(
+                    proveedorDeEjemplo.copy(id = "P-027", nombre = "Elías Cutipa Apaza"),
+                    AccionPendiente.CREAR,
+                    LocalDateTime(2026, 9, 10, 8, 0, 0),
+                ),
+            ),
+        )
+        val client = clienteMock(
+            MockEngine { request ->
+                when (request.method) {
+                    HttpMethod.Post -> respond("Method Not Allowed", HttpStatusCode.MethodNotAllowed)
+                    else -> respond("[]", HttpStatusCode.OK, jsonHeaders())
+                }
+            },
+        )
+        val manager = ProveedorSyncManager(repo, ProveedorApi(client, baseUrl = { "http://test/api" }))
+
+        val resultado = manager.sincronizar()
+
+        assertNotNull(resultado.error)
+        assertEquals(0, resultado.enviados)
+        assertTrue(repo.sincronizados.isEmpty())
+        assertTrue(repo.erroresMarcados.isEmpty())
+    }
+
+    @Test
     fun `un 500 durante el push corta el ciclo entero, no marca ningun error permanente`() = runBlocking {
         val repo = RepositorioFake(
             pendientesIniciales = listOf(
