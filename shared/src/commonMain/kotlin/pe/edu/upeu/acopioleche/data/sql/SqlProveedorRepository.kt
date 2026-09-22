@@ -82,15 +82,33 @@ class SqlProveedorRepository(
 
     override suspend fun aplicarCambioRemoto(proveedor: Proveedor, actualizadoEn: LocalDateTime) {
         val local = queries.selectPorId(proveedor.id).executeAsOneOrNull()
+        val proveedorAAplicar = conservarUbicacionLocalSiElRemotoNoTraeUnaPropia(proveedor, local)
         if (local == null || local.synced == 1L) {
-            insertarFila(proveedor, accion = null, synced = true, actualizadoEn = actualizadoEn)
+            insertarFila(proveedorAAplicar, accion = null, synced = true, actualizadoEn = actualizadoEn)
             return
         }
         // Hay un cambio local sin enviar todavía: gana el más reciente por marca de tiempo.
         // Si gana el local, no se hace nada acá: se subirá tal cual en el próximo push.
         if (actualizadoEn > LocalDateTime.parse(local.updatedAt)) {
-            insertarFila(proveedor, accion = null, synced = true, actualizadoEn = actualizadoEn)
+            insertarFila(proveedorAAplicar, accion = null, synced = true, actualizadoEn = actualizadoEn)
         }
+    }
+
+    /**
+     * `/api/proveedores` todavía no serializa latitud/longitud (ver ProveedorDto/ProveedorMapper
+     * — fuera de esta fase a propósito), así que todo [Proveedor] que llega de
+     * [pe.edu.upeu.acopioleche.data.sync.ProveedorSyncManager] trae esos dos campos en `null`,
+     * SIEMPRE, haya habido o no una edición real del lado del servidor. Sin este resguardo, el
+     * pull completo que corre en cada ciclo de sincronización borraba la ubicación recién
+     * guardada desde el formulario aunque nada hubiera cambiado remotamente.
+     *
+     * Cuando el remoto sí trae una ubicación propia (backend futuro que la sincronice), esa gana
+     * como cualquier otro campo — no hay forma de distinguir "no la mandó" de "la borró
+     * explícitamente" con el contrato actual, así que se asume lo primero.
+     */
+    private fun conservarUbicacionLocalSiElRemotoNoTraeUnaPropia(proveedor: Proveedor, local: ProveedorEntity?): Proveedor {
+        if (local == null || proveedor.latitud != null || proveedor.longitud != null) return proveedor
+        return proveedor.copy(latitud = local.latitud, longitud = local.longitud)
     }
 
     override suspend fun aplicarEliminacionRemota(id: String, actualizadoEn: LocalDateTime) {
