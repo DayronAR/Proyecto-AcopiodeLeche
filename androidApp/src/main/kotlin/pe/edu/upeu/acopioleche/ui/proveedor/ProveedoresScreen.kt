@@ -52,6 +52,9 @@ import pe.edu.upeu.acopioleche.ui.components.AppTopBar
 import pe.edu.upeu.acopioleche.ui.components.EstadoCargando
 import pe.edu.upeu.acopioleche.ui.components.EstadoError
 import pe.edu.upeu.acopioleche.ui.components.EstadoVacio
+import pe.edu.upeu.acopioleche.ui.mapa.MapaOsmView
+import pe.edu.upeu.acopioleche.ui.mapa.PuntoMapa
+import pe.edu.upeu.acopioleche.ui.mapa.rememberSolicitarUbicacion
 import pe.edu.upeu.acopioleche.ui.theme.FondoPantalla
 import pe.edu.upeu.acopioleche.ui.theme.RojoAlerta
 import pe.edu.upeu.acopioleche.ui.theme.TextoSecundario
@@ -73,6 +76,7 @@ fun ProveedoresScreen() {
     var mostrarDialogoNuevo by remember { mutableStateOf(false) }
     var proveedorAEliminar by remember { mutableStateOf<ProveedorConEntregas?>(null) }
     var mensajeNotificacion by remember { mutableStateOf<String?>(null) }
+    var mostrarMapa by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = { AppTopBar(titulo = "Proveedores", subtitulo = "Padrón distrital") },
@@ -95,6 +99,11 @@ fun ProveedoresScreen() {
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
             }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !mostrarMapa, onClick = { mostrarMapa = false }, label = { Text("Lista") })
+                FilterChip(selected = mostrarMapa, onClick = { mostrarMapa = true }, label = { Text("Mapa") })
+            }
             Spacer(modifier = Modifier.height(10.dp))
             when (val estado = uiState) {
                 UiState.Cargando -> EstadoCargando(modifier = Modifier.weight(1f))
@@ -103,16 +112,20 @@ fun ProveedoresScreen() {
                     modifier = Modifier.weight(1f),
                 )
                 is UiState.Error -> EstadoError(mensaje = estado.mensaje, modifier = Modifier.weight(1f))
-                is UiState.Exito -> LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(estado.datos.proveedores) { proveedor ->
-                        ProveedorRow(
-                            proveedor = proveedor,
-                            alEditar = { proveedorAEditar = proveedor },
-                            alEliminar = { proveedorAEliminar = proveedor },
-                        )
+                is UiState.Exito -> if (mostrarMapa) {
+                    MapaProveedores(proveedores = estado.datos.proveedores, modifier = Modifier.weight(1f))
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(estado.datos.proveedores) { proveedor ->
+                            ProveedorRow(
+                                proveedor = proveedor,
+                                alEditar = { proveedorAEditar = proveedor },
+                                alEliminar = { proveedorAEliminar = proveedor },
+                            )
+                        }
                     }
                 }
             }
@@ -172,6 +185,26 @@ fun ProveedoresScreen() {
     }
 }
 
+/** Mapa con todos los proveedores que tienen coordenadas guardadas; tocar un marcador muestra su nombre. */
+@Composable
+private fun MapaProveedores(proveedores: List<ProveedorConEntregas>, modifier: Modifier = Modifier) {
+    val conUbicacion = proveedores.filter { it.latitud != null && it.longitud != null }
+
+    if (conUbicacion.isEmpty()) {
+        EstadoVacio(
+            mensaje = "Ningún proveedor tiene coordenadas guardadas todavía. Edítalos y usa el mapa o 'Usar mi ubicación' para agregarlas.",
+            modifier = modifier,
+        )
+        return
+    }
+
+    MapaOsmView(
+        modifier = modifier.fillMaxWidth(),
+        puntos = conUbicacion.map { p -> PuntoMapa(id = p.id, etiqueta = p.nombre, latitud = p.latitud!!, longitud = p.longitud!!) },
+        ajustarVistaATodosLosPuntos = true,
+    )
+}
+
 @Composable
 private fun ProveedorFormDialog(
     proveedor: ProveedorConEntregas?,
@@ -185,9 +218,21 @@ private fun ProveedorFormDialog(
     var numeroVacasTexto by remember { mutableStateOf(proveedor?.numeroVacas?.toString() ?: "5") }
     var entregaDirectaEnPlanta by remember { mutableStateOf(proveedor?.entregaDirectaEnPlanta ?: false) }
     var activo by remember { mutableStateOf(proveedor?.activo ?: true) }
+    var latitudTexto by remember { mutableStateOf(proveedor?.latitud?.toString() ?: "") }
+    var longitudTexto by remember { mutableStateOf(proveedor?.longitud?.toString() ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
+    var avisoUbicacion by remember { mutableStateOf<String?>(null) }
 
     val sectoresDisponibles = listOf(Sector.NORTE, Sector.SUR, Sector.ESTE, Sector.OESTE)
+
+    val solicitarUbicacion = rememberSolicitarUbicacion(
+        alObtenerUbicacion = { lat, lng ->
+            latitudTexto = lat.toString()
+            longitudTexto = lng.toString()
+            avisoUbicacion = null
+        },
+        alFallar = { mensaje -> avisoUbicacion = mensaje },
+    )
 
     AlertDialog(
         onDismissRequest = alDesestimar,
@@ -259,6 +304,54 @@ private fun ProveedorFormDialog(
                     Switch(checked = activo, onCheckedChange = { activo = it })
                 }
 
+                Text(text = "Ubicación (opcional)", style = MaterialTheme.typography.labelMedium)
+                OutlinedButton(onClick = solicitarUbicacion, modifier = Modifier.fillMaxWidth()) {
+                    Text("📍 Usar mi ubicación")
+                }
+                avisoUbicacion?.let { aviso ->
+                    Text(text = aviso, color = TextoSecundario, style = MaterialTheme.typography.bodySmall)
+                }
+
+                val latitudActual = latitudTexto.toDoubleOrNull()
+                val longitudActual = longitudTexto.toDoubleOrNull()
+                MapaOsmView(
+                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                    puntos = if (latitudActual != null && longitudActual != null) {
+                        listOf(PuntoMapa(id = "seleccion", etiqueta = nombre.ifBlank { "Ubicación" }, latitud = latitudActual, longitud = longitudActual))
+                    } else {
+                        emptyList()
+                    },
+                    alTocarMapa = { lat, lng ->
+                        latitudTexto = lat.toString()
+                        longitudTexto = lng.toString()
+                        avisoUbicacion = null
+                    },
+                )
+                Text(
+                    text = "Toca el mapa para marcar el punto, o escribe las coordenadas a mano.",
+                    color = TextoSecundario,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = latitudTexto,
+                        onValueChange = { latitudTexto = it },
+                        label = { Text("Latitud") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = longitudTexto,
+                        onValueChange = { longitudTexto = it },
+                        label = { Text("Longitud") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
                 error?.let { err ->
                     Text(text = err, color = RojoAlerta, style = MaterialTheme.typography.bodySmall)
                 }
@@ -283,6 +376,8 @@ private fun ProveedorFormDialog(
                         numeroVacas = vacas,
                         calificacion = proveedor?.calificacion ?: CalificacionProveedor.A,
                         activo = activo,
+                        latitud = latitudTexto.toDoubleOrNull(),
+                        longitud = longitudTexto.toDoubleOrNull(),
                     )
                     alGuardar(objeto)
                 },
