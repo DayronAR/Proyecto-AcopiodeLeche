@@ -235,6 +235,16 @@ fun AsignarRutaScreen(alVolver: () -> Unit) {
                 SectionLabel(texto = "Rutas Asignadas Registradas (${uiState.rutasExistentes.size})")
             }
 
+            if (uiState.rutasExistentes.isEmpty()) {
+                item {
+                    Text(
+                        text = "Todavía no hay rutas asignadas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextoSecundario,
+                    )
+                }
+            }
+
             items(uiState.rutasExistentes) { ruta ->
                 AppCard {
                     Row(

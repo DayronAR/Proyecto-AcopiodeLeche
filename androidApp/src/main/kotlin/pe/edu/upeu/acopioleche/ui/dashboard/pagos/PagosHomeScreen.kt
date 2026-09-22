@@ -147,6 +147,16 @@ fun PagosHomeScreen(
 
             item { SectionLabel(texto = "Liquidaciones Semanales por Proveedor (RF-27)") }
 
+            if (uiState.liquidacionesSemana.isEmpty()) {
+                item {
+                    Text(
+                        text = "Todavía no hay liquidaciones generadas para esta semana.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextoSecundario,
+                    )
+                }
+            }
+
             items(uiState.liquidacionesSemana) { liq ->
                 val estaPagada = uiState.pagosRegistrados.any { it.liquidacionId == liq.id }
                 val prov = uiState.proveedores.find { it.id == liq.proveedorId }

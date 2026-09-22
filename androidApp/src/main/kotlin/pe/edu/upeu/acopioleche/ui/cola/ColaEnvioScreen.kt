@@ -104,6 +104,16 @@ fun ColaEnvioScreen(alVolver: () -> Unit) {
 
             item { SectionLabel(texto = "Outbox local") }
 
+            if (uiState.outbox.isEmpty()) {
+                item {
+                    Text(
+                        text = "No hay entregas en la cola de envío.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextoSecundario,
+                    )
+                }
+            }
+
             items(uiState.outbox) { entrega ->
                 EntregaRow(
                     entrega = entrega,

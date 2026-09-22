@@ -90,8 +90,18 @@ fun ProductorHomeScreen(
 
             item { SectionLabel(texto = "Mis Entregas Registradas (${uiState.misEntregas.size})") }
 
-            items(uiState.misEntregas) { entrega ->
-                EntregaRow(entrega = entrega, mostrarAvatar = false)
+            if (uiState.misEntregas.isEmpty()) {
+                item {
+                    Text(
+                        text = "Todavía no tienes entregas registradas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextoSecundario,
+                    )
+                }
+            } else {
+                items(uiState.misEntregas) { entrega ->
+                    EntregaRow(entrega = entrega, mostrarAvatar = false)
+                }
             }
 
             if (uiState.misAnalisis.isNotEmpty()) {
