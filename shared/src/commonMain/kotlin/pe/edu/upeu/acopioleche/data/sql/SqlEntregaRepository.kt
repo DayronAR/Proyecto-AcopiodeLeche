@@ -14,6 +14,7 @@ import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 import pe.edu.upeu.acopioleche.data.sqldelight.AcopioLecheDatabase
 import pe.edu.upeu.acopioleche.data.sqldelight.EntregaEntity
+import pe.edu.upeu.acopioleche.data.sqldelight.SelectConErrorDeSincronizacion
 import pe.edu.upeu.acopioleche.domain.model.Entrega
 import pe.edu.upeu.acopioleche.domain.model.EstadoEntrega
 import pe.edu.upeu.acopioleche.domain.model.MotivoRechazo
@@ -78,13 +79,23 @@ class SqlEntregaRepository(
         queries.eliminar(id)
     }
 
-    override suspend fun sincronizarPendientes(): Int {
-        val pendientes = queries.selectPendientes().executeAsList().size
+    override fun observarConErrorDeSincronizacion(): Flow<List<Pair<Entrega, String>>> =
+        queries.selectConErrorDeSincronizacion().asFlow().mapToList(Dispatchers.Default)
+            .map { filas -> filas.map { it.toDomain() to it.errorSincronizacion } }
+
+    override suspend fun marcarSincronizada(id: String) {
         database.transaction {
-            queries.aceptarPendientes()
-            queries.marcarTodoSincronizado()
+            queries.aceptarSiPendiente(id)
+            queries.marcarUnaSincronizada(id)
         }
-        return pendientes
+    }
+
+    override suspend fun marcarErrorSincronizacion(id: String, motivo: String) {
+        queries.marcarErrorSincronizacion(errorSincronizacion = motivo, id = id)
+    }
+
+    override suspend fun reintentarSincronizacion(id: String) {
+        queries.limpiarErrorSincronizacion(id)
     }
 
     private fun insertar(entrega: Entrega, sincronizada: Boolean) {
@@ -133,7 +144,21 @@ class SqlEntregaRepository(
             is EstadoEntrega.Cancelada -> ColumnasEstado("CANCELADA", null, null, null, null, motivo, canceladaPor, fechaHora.toString())
         }
 
-    private fun EntregaEntity.estadoDeColumnas(): EstadoEntrega =
+    // Función libre (no extensión de EntregaEntity): selectConErrorDeSincronizacion() usa su
+    // WHERE errorSincronizacion IS NOT NULL para que SQLDelight infiera esa columna como no-nula
+    // y genere un tipo de fila propio (SelectConErrorDeSincronizacion), distinto de EntregaEntity
+    // aunque comparta el resto de columnas — esta función se reutiliza desde el toDomain() de
+    // ambos tipos en vez de duplicar los 7 casos del when.
+    private fun estadoDeColumnas(
+        estadoTipo: String,
+        estadoMotivoRechazo: String?,
+        estadoMotivoTexto: String?,
+        estadoTransportistaId: String?,
+        estadoHoraSalida: String?,
+        estadoLiquidacionId: String?,
+        estadoCanceladaPor: String?,
+        estadoFechaHoraCancelacion: String?,
+    ): EstadoEntrega =
         when (estadoTipo) {
             "PENDIENTE" -> EstadoEntrega.Pendiente
             "ACEPTADA" -> EstadoEntrega.Aceptada
@@ -161,9 +186,22 @@ class SqlEntregaRepository(
             fecha = LocalDate.parse(fecha),
             turno = Turno.valueOf(turno),
             volumenLitros = volumenLitros,
-            estado = estadoDeColumnas(),
+            estado = estadoDeColumnas(estadoTipo, estadoMotivoRechazo, estadoMotivoTexto, estadoTransportistaId, estadoHoraSalida, estadoLiquidacionId, estadoCanceladaPor, estadoFechaHoraCancelacion),
             cantidadPorongos = cantidadPorongos.toInt(),
             volumenPlantaLitros = volumenPlantaLitros,
         )
 
+    private fun SelectConErrorDeSincronizacion.toDomain(): Entrega =
+        Entrega(
+            id = id,
+            proveedorId = proveedorId,
+            acopiadorId = acopiadorId,
+            centroAcopioId = centroAcopioId,
+            fecha = LocalDate.parse(fecha),
+            turno = Turno.valueOf(turno),
+            volumenLitros = volumenLitros,
+            estado = estadoDeColumnas(estadoTipo, estadoMotivoRechazo, estadoMotivoTexto, estadoTransportistaId, estadoHoraSalida, estadoLiquidacionId, estadoCanceladaPor, estadoFechaHoraCancelacion),
+            cantidadPorongos = cantidadPorongos.toInt(),
+            volumenPlantaLitros = volumenPlantaLitros,
+        )
 }

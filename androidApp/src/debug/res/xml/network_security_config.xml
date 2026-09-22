@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SOLO DEBUG — este archivo vive en src/debug, nunca en src/main ni src/release: no forma parte
+  de ningún build que se distribuya. Permite HTTP en texto plano para poder conectar contra un
+  backend de desarrollo (emulador 10.0.2.2, celular físico en la LAN, Desktop-localhost) sin
+  certificado TLS. El release SIEMPRE usa HTTPS — ver RELEASE_API_BASE_URL en
+  androidApp/build.gradle.kts y NetworkConfigAndroid.kt, que ni siquiera aceptan una URL que no
+  empiece con "https://". Verificación de que release no hereda esto: ver PENDIENTES.md.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

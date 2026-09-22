@@ -1,0 +1,17 @@
+# Copia este archivo como "local.properties" (ya está en .gitignore, nunca se sube) y ajusta
+# los valores a tu equipo. Android Studio genera "sdk.dir" solo; no hace falta copiarlo de acá.
+
+# Host (sin protocolo ni puerto) del backend Laravel de desarrollo al que apunta la app en
+# builds debug. Android arma la URL final como http://<dev.server.host>:8000/api — ver
+# NetworkConfig.kt y androidApp/build.gradle.kts.
+#
+# - Emulador Android (AVD): 10.0.2.2 (alias del emulador hacia el localhost del host) — este es
+#   el valor por defecto si no defines esta clave, así que en el emulador puedes omitirla.
+# - Celular físico en la misma red Wi-Fi que tu PC: la IP LAN de tu PC (ej. 192.168.1.23) — la
+#   ves con "ipconfig" (Windows) en la sección de tu adaptador Wi-Fi ("Dirección IPv4").
+dev.server.host=10.0.2.2
+
+# Override opcional, solo debug: URL completa (con esquema y ruta) que reemplaza a la de arriba
+# tal cual, sin recomponerla — para un túnel (Cloudflare, ngrok, etc.) cuando el celular no está
+# en la misma LAN que el backend. Si no se define esta clave, se usa dev.server.host como siempre.
+# dev.api.url=https://xxx.trycloudflare.com/api

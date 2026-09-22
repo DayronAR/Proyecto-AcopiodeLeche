@@ -7,30 +7,10 @@ import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
-import io.ktor.http.isSuccess
-import kotlinx.serialization.Serializable
 import pe.edu.upeu.acopioleche.data.remote.NetworkConfig
 import pe.edu.upeu.acopioleche.data.remote.dto.ProveedorDto
-
-/**
- * Un 4xx/5xx del backend Laravel (típicamente un 422 de validación) con su formato de error
- * estándar `{"message": "...", "errors": {"campo": ["..."]}}`. `message` ya es apto para
- * mostrarlo al usuario o loguearlo tal cual; `errores` trae el detalle campo por campo cuando
- * el backend lo manda.
- */
-class ValidacionRemotaException(
-    message: String,
-    val errores: Map<String, List<String>> = emptyMap(),
-) : Exception(message)
-
-@Serializable
-private data class ErrorLaravelDto(
-    val message: String? = null,
-    val errors: Map<String, List<String>>? = null,
-)
 
 /**
  * Cliente REST para el recurso `proveedores` del backend Laravel. Ver el contrato de endpoints
@@ -73,15 +53,5 @@ class ProveedorApi(
 
     suspend fun eliminar(id: String) {
         lanzarSiEsError(client.delete("${baseUrl()}/proveedores/$id"))
-    }
-
-    private suspend fun lanzarSiEsError(respuesta: HttpResponse) {
-        if (respuesta.status.isSuccess()) return
-
-        val error = runCatching { respuesta.body<ErrorLaravelDto>() }.getOrNull()
-        throw ValidacionRemotaException(
-            message = error?.message ?: "Error del servidor (${respuesta.status.value})",
-            errores = error?.errors ?: emptyMap(),
-        )
     }
 }

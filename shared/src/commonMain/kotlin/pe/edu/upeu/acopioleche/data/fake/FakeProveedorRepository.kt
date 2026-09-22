@@ -54,6 +54,15 @@ class FakeProveedorRepository : ProveedorRepository {
         eliminar(id)
     }
 
+    // Implementación en memoria: no participa en sincronización, no hay nada pendiente ni ningún
+    // error que marcar (ver observarPendientesDeSincronizar más arriba).
+    override suspend fun marcarErrorSincronizacion(id: String, motivo: String) = Unit
+
+    override suspend fun reintentarSincronizacion(id: String) = Unit
+
+    override fun observarConErrorDeSincronizacion(): Flow<List<Pair<Proveedor, String>>> =
+        MutableStateFlow<List<Pair<Proveedor, String>>>(emptyList()).asStateFlow()
+
     private fun seed(): List<Proveedor> =
         listOf(
             Proveedor(

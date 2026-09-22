@@ -11,6 +11,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import pe.edu.upeu.acopioleche.data.sqldelight.AcopioLecheDatabase
 import pe.edu.upeu.acopioleche.data.sqldelight.ProveedorEntity
+import pe.edu.upeu.acopioleche.data.sqldelight.SelectProveedoresConError
 import pe.edu.upeu.acopioleche.domain.model.CalificacionProveedor
 import pe.edu.upeu.acopioleche.domain.model.Proveedor
 import pe.edu.upeu.acopioleche.domain.model.Sector
@@ -99,6 +100,19 @@ class SqlProveedorRepository(
         }
     }
 
+    override suspend fun marcarErrorSincronizacion(id: String, motivo: String) {
+        queries.marcarErrorSincronizacion(errorSincronizacion = motivo, id = id)
+    }
+
+    override suspend fun reintentarSincronizacion(id: String) {
+        queries.limpiarErrorSincronizacion(id)
+    }
+
+    override fun observarConErrorDeSincronizacion(): Flow<List<Pair<Proveedor, String>>> =
+        queries.selectProveedoresConError().asFlow().mapToList(Dispatchers.Default).map { filas ->
+            filas.map { fila -> fila.toDomain() to fila.errorSincronizacion }
+        }
+
     /** `guardar`/`actualizar` llegan al mismo lugar: la UI actual no distingue alta de edición. */
     private fun upsertPendiente(proveedor: Proveedor) {
         val filaExistente = queries.selectPorId(proveedor.id).executeAsOneOrNull()
@@ -110,7 +124,12 @@ class SqlProveedorRepository(
         insertarFila(proveedor, accion = accion, synced = false, actualizadoEn = ahora())
     }
 
-    private fun ahora(): LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+    // UTC, no la zona horaria del dispositivo: este valor se compara contra `actualizado_en` del
+    // backend (siempre UTC, ver `config('app.timezone')` en Laravel) para decidir "el más
+    // reciente gana" al aplicar un cambio remoto (ver `aplicarCambioRemoto`). Comparar una marca
+    // en hora local contra una en UTC como si fueran la misma unidad puede darle la razón al lado
+    // equivocado en cualquier dispositivo fuera de UTC — ver `SqlProveedorRepositoryTest`.
+    private fun ahora(): LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC)
 
     private fun insertarFila(proveedor: Proveedor, accion: AccionPendiente?, synced: Boolean, actualizadoEn: LocalDateTime) {
         queries.insertar(
@@ -131,6 +150,24 @@ class SqlProveedorRepository(
     }
 
     private fun ProveedorEntity.toDomain(): Proveedor =
+        Proveedor(
+            id = id,
+            nombre = nombre,
+            documento = documento,
+            telefono = telefono,
+            sector = sector,
+            entregaDirectaEnPlanta = entregaDirectaEnPlanta != 0L,
+            numeroVacas = numeroVacas.toInt(),
+            calificacion = CalificacionProveedor.valueOf(calificacion),
+            activo = activo != 0L,
+        )
+
+    // Función separada (no reutiliza ProveedorEntity.toDomain()): selectProveedoresConError()
+    // usa su WHERE errorSincronizacion IS NOT NULL para que SQLDelight infiera esa columna como
+    // no-nula y genere un tipo de fila propio (SelectProveedoresConError), distinto de
+    // ProveedorEntity aunque comparta el resto de columnas — mismo patrón que
+    // SqlEntregaRepository con SelectConErrorDeSincronizacion.
+    private fun SelectProveedoresConError.toDomain(): Proveedor =
         Proveedor(
             id = id,
             nombre = nombre,

@@ -181,3 +181,59 @@ Por qué:
 3. **% de reducción de precio por adulteración leve (RN-10)**: ¿cuál es el porcentaje real? Hoy `ReglasNegocio.porcentajeReduccionAdulteracionLeveProvisional = 0.15` es un supuesto del equipo.
 4. **Bonificación por grasa alta (RN-14)**: el Excel la deja sin definir — ¿existe esta bonificación y, si sí, cuál es la fórmula/monto?
 5. **Precios de temporada**: ¿S/1.60 (Ene-Jun) y S/1.90 (Jul-Dic) son los precios reales, o solo datos de ejemplo para la demo? Además, ¿quién define el calendario de temporadas (fechas de inicio/fin)?
+
+---
+
+## 10. FASE conexión-web — Sincronización real con el backend Laravel (rama `feature/conexion-web`)
+
+**Qué cambió:** Proveedor y Entrega ya sincronizan de verdad contra el backend Laravel (antes solo Proveedor, y Entrega usaba un simulador local sin red — ver sección 6). Entrega sincroniza **solo en un sentido** (app → servidor, sin pull) vía `PUT /entregas/{id}` (upsert idempotente). `ColaEnvioViewModel` ya no tiene ningún caso especial: todo pasa por `SyncCoordinator`.
+
+### Seguridad de la API — pendiente antes de exponerla en internet
+La API (`/api/proveedores`, `/api/entregas`) sigue sin autenticación ni límite de peticiones — cualquiera que conozca la URL puede leer/escribir. `laravel/sanctum` ya está instalado en el backend (migración `personal_access_tokens`, `Usuario` ya usa `HasApiTokens`) pero **no está activado**: falta el guard `sanctum` en `config/auth.php` y envolver las rutas en `->middleware('auth:sanctum')` — el propio comentario de `routes/api.php` ya lo señala como el único cambio necesario. Falta además `throttle:api` (o un limiter propio): no hay ningún `RateLimiter::for` definido hoy. No se resolvió en esta rama porque activar Sanctum de verdad implica decidir qué identifica a un "dispositivo" (el login de la app sigue siendo 100% local, sin usuario remoto) — es una decisión de producto, no solo técnica.
+
+### Sincronización de centros de acopio y acopiadores — bloqueante real para Entrega
+`entregas` tiene FK obligatoria a `centros_acopio` (`restrictOnDelete`) y opcional a `acopiadores`. Hoy **ninguna de las dos sincroniza desde la app** — solo Proveedor. Verificado por lectura directa de `database.sqlite` del backend (sin migrar ni seedear nada): ambas tablas están **vacías**, y el propio `CentroAcopioSeeder.php` genera un UUID aleatorio por centro emparejado por `nombre` (no por id) — nunca coincidiría con los ids fijos (`CA-001`, `CA-002`, `CA-003`) que usa `SqlCentroAcopioRepository.seed()` en la app. En la práctica: **el `PUT /entregas/{id}` fallará por violación de FK hasta que se resuelva esto** — o replicando el patrón `*Api`/`*Mapper`/`*SyncManager` para ambas entidades, o sembrando en el backend los mismos ids fijos que ya usa la app (más simple, pero ata el backend a datos de ejemplo del cliente Kotlin). No se resolvió en esta rama.
+
+### Aceptación de Entrega: sincronización vs. análisis de calidad
+`RegistrarAnalisisViewModel` solo mueve una entrega a `Aceptada`/`Rechazada` cuando el análisis da `FueraDeRango` o `Adulterada`; cuando da `Normal` (el caso más común) **no hace nada** — la entrega se queda en `Pendiente`. Antes de esta rama, el único mecanismo que sacaba esas entregas del limbo era el simulador local de sincronización (`aceptarPendientes()`, bulk, sin mirar si hubo análisis). Esta rama preserva exactamente ese comportamiento —una entrega `Pendiente` pasa a `Aceptada` cuando el servidor confirma su sincronización con 2xx (`EntregaRepository.marcarSincronizada`)— solo cambiando el disparador de "simulado" a "confirmación real". **No se resolvió el acoplamiento de fondo**: si el negocio espera que "aceptada" dependa del resultado del análisis de calidad (no de si ya viajó al servidor), `RegistrarAnalisisViewModel` necesita manejar explícitamente el caso `Normal` en vez de dejarlo en `Unit`, y la sincronización dejaría de decidir el estado de negocio de la entrega.
+
+### Zona horaria en Proveedor (bug corregido, con alcance acotado)
+`SqlProveedorRepository.ahora()` usaba la zona horaria del dispositivo para marcar ediciones locales pendientes, mientras el backend siempre devuelve `actualizado_en` en UTC — la comparación de "el más reciente gana" podía darle la razón al lado equivocado en cualquier dispositivo fuera de UTC. Corregido (`TimeZone.UTC`) con tests que fijan el reloj de la JVM a `America/Lima` y fallan sin el fix. El mismo patrón (`Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())`) sigue sin tocar en `SqlRutaRepository.kt` y en varios `ViewModel` para timestamps de eventos de negocio (fecha de análisis, pago, cancelación) — no son parte de ninguna comparación de sincronización hoy, así que no se corrigieron.
+
+### Android — release nunca usa cleartext ni el host de desarrollo
+`androidApp/src/debug/` agrega `network_security_config.xml` (`cleartextTrafficPermitted="true"`) referenciado solo desde `src/debug/AndroidManifest.xml`. Verificado que release no lo hereda comparando los manifests fusionados:
+```
+./gradlew :androidApp:processDebugMainManifest :androidApp:processReleaseMainManifest
+# debug:   androidApp/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml
+#          → trae android:networkSecurityConfig="@xml/network_security_config"
+# release: androidApp/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
+#          → no trae networkSecurityConfig ni usesCleartextTraffic
+```
+**El APK de debug no debe distribuirse como versión final** — solo el release usa HTTPS (`BuildConfig.RELEASE_API_BASE_URL`, exigida explícitamente HTTPS en `NetworkConfigAndroid.kt`; si falta o no es HTTPS, la app arranca igual pero la sincronización queda inhabilitada con un aviso claro en logs, nunca cae al host de desarrollo).
+
+### Backend — plan para cuando se resuelva su control de versiones
+`D:\acopio-web\acopio-webvj\acopio-web` no es un repositorio git (confirmado, sin `.git` en ningún nivel bajo `D:\acopio-web`) — no se le hizo ningún cambio en esta fase. Plan para el endpoint `POST/PUT /api/entregas` cuando se resuelva: `GuardarEntregaApiRequest` (FormRequest, validación por variante de `estado_tipo`), `Application/Entregas/GuardarEntrega` (caso de uso con `updateOrCreate` por id, mismo patrón que `GuardarProveedor`), `EntregaResource`, ruta, y `EntregaApiTest` (Feature test) cubriendo alta, reenvío idempotente del mismo id, validación por variante de estado, y el error de FK cuando `centro_acopio_id`/`proveedor_id` no existen. **Hacer una copia de respaldo del proyecto antes de tocarlo**, dado que no tiene control de versiones.
+
+### Proveedor — un 4xx de datos ya no bloquea el resto de la cola (bug corregido, sin UI todavía)
+`ProveedorSyncManager` no distinguía error de datos (422, id mal formado, etc.) de error transitorio: cualquier `ValidacionRemotaException` escapaba del `forEach` del push y abortaba también la fase de pull completa, ciclo tras ciclo, sin ninguna señal visible — no existía un `marcarErrorSincronizacion` para Proveedor como sí lo hay para Entrega. Corregido con el mismo patrón que `EntregaSyncManager`: `ProveedorEntity.errorSincronizacion` (migración `5.sqm`), `ProveedorRepository.marcarErrorSincronizacion`/`reintentarSincronizacion`/`observarConErrorDeSincronizacion`, y un `try/catch` por ítem en `ProveedorSyncManager` que solo corta el ciclo para los casos realmente transitorios (`ValidacionRemotaException.esErrorDeDatos == false`).
+
+**Sin botón "Reintentar" en la UI** (alcance aprobado explícitamente sin esa parte): `ColaEnvioUiState.proveedoresPendientes` sigue siendo solo un contador (`Int`), no una lista por ítem como `outbox` de Entrega — un proveedor marcado con error queda invisible para quien usa la app, aunque ya no bloquee a los demás. Para tener paridad completa con Entrega (`EntregaRow` + `ColaEnvioViewModel.onReintentarClick`) hace falta: exponer `observarConErrorDeSincronizacion()` en `ColaEnvioUiState`, una fila de Proveedor en la Cola de envío con su motivo, y el botón correspondiente.
+
+**Numeración de migraciones SQLDelight:** la próxima migración disponible es `6.sqm` (esta rama ya usó `5.sqm` para `errorSincronizacion` de Proveedor) — cualquier trabajo futuro que necesite alterar el esquema (por ejemplo, una bitácora de auditoría) debe partir de ahí, no de `5.sqm`.
+
+## 11. Validaciones de dominio perdidas en el commit `ec35c08` — restaurar una por una
+
+`ec35c08` ("Actualiza el proyecto a la versión actual (reemplaza versión anterior)") trajo una versión mucho más avanzada del proyecto sobre un checkpoint temprano (`ec35c08^`, solo modelo de dominio, sin persistencia/sync/UI). Al importarla, **8 `data class` del dominio perdieron su bloque `init { require(...) }`** — validación de invariantes que sí tenían en `ec35c08^` y que `docs/modelo-dominio.md` (en esa misma versión anterior) documentaba como decisión de diseño deliberada. Los 3 archivos de test que las cubrían (`ProveedorAcopiadorTest.kt`, `AnalisisCalidadTest.kt`, `ReunionAsistenciaTest.kt`) se borraron en el mismo commit, y `EntregaTest.kt` perdió el caso que probaba la suya — no quedó ningún test roto colgando: la remoción fue coordinada, código y test a la vez. No investigado por qué (podría ser que la versión importada vino de otro origen que nunca tuvo esas guardas). Detalle completo y evidencia del diff en el historial de conversación de esta rama.
+
+**No restaurar todas de una vez.** Antes de agregar cada `init { require(...) }` de vuelta, verificar que ningún seed ni formulario de la app la violaría hoy (un `require` que hoy rompería el seed de arranque tumbaría la app al primer inicio). Restaurar de a una, con su test, empezando por la que tenga menor superficie de impacto:
+
+| Clase | Invariante perdida |
+|---|---|
+| `Acopiador.kt` | nombre no vacío, ≥1 sector asignado |
+| `AnalisisCalidad.kt` | entregaId/tecnicoId/fecha no vacíos |
+| `Asistencia.kt` | reunionId/actorId no vacíos |
+| `CentroAcopio.kt` | nombre no vacío, capacidad > 0 |
+| `Entrega.kt` | proveedorId/centroAcopioId no vacíos, turno no vacío, volumen > 0 |
+| `Notificacion.kt` | destinatarioId/mensaje no vacíos |
+| `Proveedor.kt` | nombre/documento/sector no vacíos |
+| `Reunion.kt` | tema no vacío, horas dentro de 0..1439 y fin > inicio |

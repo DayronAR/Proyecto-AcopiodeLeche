@@ -22,9 +22,11 @@ data class EntregaResumen(
     // RF-21: nulo hasta que se registre la conciliación campo-planta.
     val volumenPlantaLitros: Double?,
     val diferenciaLitros: Double?,
+    /** No nulo solo en la cola de envío: motivo del último 4xx del backend (ver EntregaSyncManager). */
+    val motivoError: String? = null,
 )
 
-fun Entrega.aResumen(proveedores: List<Proveedor>, sincronizada: Boolean): EntregaResumen {
+fun Entrega.aResumen(proveedores: List<Proveedor>, sincronizada: Boolean, motivoError: String? = null): EntregaResumen {
     val proveedor = proveedores.find { it.id == proveedorId }
     return EntregaResumen(
         id = id,
@@ -37,5 +39,6 @@ fun Entrega.aResumen(proveedores: List<Proveedor>, sincronizada: Boolean): Entre
         estado = estado,
         volumenPlantaLitros = volumenPlantaLitros,
         diferenciaLitros = diferenciaLitros,
+        motivoError = motivoError,
     )
 }

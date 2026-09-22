@@ -96,16 +96,55 @@ class SqlEntregaRepositoryTest {
     }
 
     @Test
-    fun `sincronizarPendientes acepta las pendientes y vacia la cola`() = runBlocking {
+    fun `marcarSincronizada acepta la entrega si seguia Pendiente y la saca de la cola de pendientes`() = runBlocking {
         val repo = abrirRepositorio()
-        val antes = repo.observarPendientesDeSincronizar().first().size
+        val nueva = Entrega(
+            id = "E-TEST-SYNC",
+            proveedorId = "P-014",
+            acopiadorId = "A-01",
+            centroAcopioId = "CA-002",
+            fecha = hoy,
+            turno = Turno.MANANA,
+            volumenLitros = 15.0,
+            estado = EstadoEntrega.Pendiente,
+            cantidadPorongos = 1,
+        )
+        repo.registrar(nueva)
 
-        val enviados = repo.sincronizarPendientes()
+        repo.marcarSincronizada("E-TEST-SYNC")
 
-        assertEquals(expected = antes, actual = enviados)
-        assertTrue(repo.observarPendientesDeSincronizar().first().isEmpty())
-        val entregas = repo.observarEntregasDeHoy().first()
-        assertTrue(entregas.all { it.estado is EstadoEntrega.Aceptada || it.estado !is EstadoEntrega.Pendiente })
+        assertTrue(repo.observarPendientesDeSincronizar().first().none { it.id == "E-TEST-SYNC" })
+        val actualizada = repo.buscarPorId("E-TEST-SYNC")
+        assertTrue(actualizada?.estado is EstadoEntrega.Aceptada)
+    }
+
+    @Test
+    fun `marcarErrorSincronizacion excluye la entrega de pendientes hasta reintentarSincronizacion`() = runBlocking {
+        val repo = abrirRepositorio()
+        val nueva = Entrega(
+            id = "E-TEST-ERR",
+            proveedorId = "P-014",
+            acopiadorId = "A-01",
+            centroAcopioId = "CA-002",
+            fecha = hoy,
+            turno = Turno.MANANA,
+            volumenLitros = 15.0,
+            estado = EstadoEntrega.Pendiente,
+            cantidadPorongos = 1,
+        )
+        repo.registrar(nueva)
+
+        repo.marcarErrorSincronizacion("E-TEST-ERR", "El centro de acopio no existe")
+
+        assertTrue(repo.observarPendientesDeSincronizar().first().none { it.id == "E-TEST-ERR" })
+        val conError = repo.observarConErrorDeSincronizacion().first()
+        assertEquals(expected = 1, actual = conError.count { it.first.id == "E-TEST-ERR" })
+        assertEquals(expected = "El centro de acopio no existe", actual = conError.single { it.first.id == "E-TEST-ERR" }.second)
+
+        repo.reintentarSincronizacion("E-TEST-ERR")
+
+        assertTrue(repo.observarPendientesDeSincronizar().first().any { it.id == "E-TEST-ERR" })
+        assertTrue(repo.observarConErrorDeSincronizacion().first().none { it.first.id == "E-TEST-ERR" })
     }
 
     @Test

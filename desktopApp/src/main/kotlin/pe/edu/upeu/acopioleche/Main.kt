@@ -31,6 +31,9 @@ fun main() = application {
     ServiceLocator.init(
         driverFactory = DesktopDatabaseDriverFactory(),
         connectivityObserver = DesktopConnectivityObserver(),
+        // Desktop corre siempre en la misma máquina que "php artisan serve" en desarrollo — a
+        // diferencia de Android (emulador/celular físico), no hay IP de equipo que configurar.
+        baseUrlBackend = "http://localhost:8000/api",
     )
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     Window(onCloseRequest = ::exitApplication, title = "AcopioLeche — Desktop (exploratorio)") {

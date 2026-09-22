@@ -1,10 +1,10 @@
 package pe.edu.upeu.acopioleche.data.fake
 
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import pe.edu.upeu.acopioleche.domain.model.Entrega
@@ -14,13 +14,17 @@ import pe.edu.upeu.acopioleche.domain.repository.EntregaRepository
 
 /**
  * Implementación en memoria para esta versión exploratoria: no hay backend ni base de datos
- * local todavía (ver docs/modelo-dominio.md, sección "Decisiones de alcance"). Simula la cola
- * de sincronización marcando cada [Entrega] como pendiente hasta que se llama a
- * [sincronizarPendientes].
+ * local todavía (ver docs/modelo-dominio.md, sección "Decisiones de alcance"). Simula la cola de
+ * sincronización marcando cada [Entrega] como pendiente hasta [marcarSincronizada], igual que
+ * [pe.edu.upeu.acopioleche.data.sql.SqlEntregaRepository]. `pendientesIds`/`erroresPorId` viven
+ * en su propio `StateFlow` (no en un `MutableSet`/`MutableMap` plano) para que combinarlos con
+ * [entregas] en un `combine()` reaccione siempre, incluso cuando solo cambia el estado de
+ * sincronización sin que cambie ningún dato de la entrega en sí.
  */
 class FakeEntregaRepository : EntregaRepository {
 
-    private val pendientesIds = mutableSetOf("E-1042", "E-1041")
+    private val _pendientesIds = MutableStateFlow(setOf("E-1042", "E-1041"))
+    private val _erroresPorId = MutableStateFlow<Map<String, String>>(emptyMap())
 
     private val _entregas: MutableStateFlow<List<Entrega>> = MutableStateFlow(seed())
 
@@ -33,8 +37,16 @@ class FakeEntregaRepository : EntregaRepository {
 
     override fun observarTodasLasEntregas(): Flow<List<Entrega>> = entregas
 
+    // Excluye las que tienen error de sincronización, igual que SqlEntregaRepository.selectPendientes.
     override fun observarPendientesDeSincronizar(): Flow<List<Entrega>> =
-        entregas.map { lista -> lista.filter { entrega -> pendientesIds.contains(entrega.id) } }
+        combine(entregas, _pendientesIds, _erroresPorId) { lista, pendientesIds, errores ->
+            lista.filter { entrega -> pendientesIds.contains(entrega.id) && !errores.containsKey(entrega.id) }
+        }
+
+    override fun observarConErrorDeSincronizacion(): Flow<List<Pair<Entrega, String>>> =
+        combine(entregas, _erroresPorId) { lista, errores ->
+            lista.filter { errores.containsKey(it.id) }.map { it to errores.getValue(it.id) }
+        }
 
     // Datos de ejemplo fijos: aún no existe historial persistido de varios días (ver
     // docs/modelo-dominio.md, sección "Decisiones de alcance").
@@ -42,31 +54,41 @@ class FakeEntregaRepository : EntregaRepository {
         MutableStateFlow(listOf(124.0, 168.0, 152.0, 191.0, 176.0, 204.0, 188.0)).asStateFlow()
 
     override suspend fun registrar(entrega: Entrega) {
-        pendientesIds += entrega.id
+        _pendientesIds.value += entrega.id
+        _erroresPorId.value -= entrega.id
         val existe = _entregas.value.any { it.id == entrega.id }
-        if (existe) {
-            _entregas.value = _entregas.value.map { if (it.id == entrega.id) entrega else it }
+        _entregas.value = if (existe) {
+            _entregas.value.map { if (it.id == entrega.id) entrega else it }
         } else {
-            _entregas.value = listOf(entrega) + _entregas.value
+            listOf(entrega) + _entregas.value
         }
     }
 
     override suspend fun buscarPorId(id: String): Entrega? = _entregas.value.find { it.id == id }
 
     override suspend fun eliminar(id: String) {
-        pendientesIds -= id
+        _pendientesIds.value -= id
+        _erroresPorId.value -= id
         _entregas.value = _entregas.value.filter { it.id != id }
     }
 
-    override suspend fun sincronizarPendientes(): Int {
-        delay(timeMillis = 900)
-        val enviados = pendientesIds.size
-        pendientesIds.clear()
-        _entregas.value = _entregas.value.map { entrega -> entrega.copy(estado = EstadoEntrega.Aceptada) }
-        return enviados
+    override suspend fun marcarSincronizada(id: String) {
+        _pendientesIds.value -= id
+        _erroresPorId.value -= id
+        _entregas.value = _entregas.value.map { entrega ->
+            if (entrega.id == id && entrega.estado is EstadoEntrega.Pendiente) entrega.copy(estado = EstadoEntrega.Aceptada) else entrega
+        }
     }
 
-    fun estaPendiente(entregaId: String): Boolean = pendientesIds.contains(entregaId)
+    override suspend fun marcarErrorSincronizacion(id: String, motivo: String) {
+        _erroresPorId.value += (id to motivo)
+    }
+
+    override suspend fun reintentarSincronizacion(id: String) {
+        _erroresPorId.value -= id
+    }
+
+    fun estaPendiente(entregaId: String): Boolean = _pendientesIds.value.contains(entregaId)
 
     private fun seed(): List<Entrega> =
         listOf(

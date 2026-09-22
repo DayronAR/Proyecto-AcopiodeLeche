@@ -4,6 +4,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import pe.edu.upeu.acopioleche.data.remote.HttpClientFactory
+import pe.edu.upeu.acopioleche.data.remote.NetworkConfig
+import pe.edu.upeu.acopioleche.data.remote.api.EntregaApi
 import pe.edu.upeu.acopioleche.data.remote.api.ProveedorApi
 import pe.edu.upeu.acopioleche.data.sql.SqlAnalisisCalidadRepository
 import pe.edu.upeu.acopioleche.data.sql.SqlAsistenciaRepository
@@ -26,6 +28,7 @@ import pe.edu.upeu.acopioleche.data.sqldelight.AcopioLecheDatabase
 import pe.edu.upeu.acopioleche.data.sqldelight.DatabaseDriverFactory
 import pe.edu.upeu.acopioleche.data.sync.AutoSyncController
 import pe.edu.upeu.acopioleche.data.sync.ConnectivityObserver
+import pe.edu.upeu.acopioleche.data.sync.EntregaSyncManager
 import pe.edu.upeu.acopioleche.data.sync.ProveedorSyncManager
 import pe.edu.upeu.acopioleche.data.sync.SincronizadorDeEntidad
 import pe.edu.upeu.acopioleche.data.sync.SyncCoordinator
@@ -68,10 +71,16 @@ object ServiceLocator {
     /** Vive mientras viva el proceso: la usan la sincronización automática y el HttpClient. */
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    fun init(driverFactory: DatabaseDriverFactory, connectivityObserver: ConnectivityObserver) {
+    /**
+     * [baseUrlBackend] lo arma cada plataforma antes de llamar acá (ver `NetworkConfig.kt`):
+     * Android resuelve entre `BuildConfig.DEV_SERVER_HOST`/`RELEASE_API_BASE_URL` según el tipo
+     * de build, Desktop usa `localhost` fijo. Este objeto no decide esa lógica, solo la aplica.
+     */
+    fun init(driverFactory: DatabaseDriverFactory, connectivityObserver: ConnectivityObserver, baseUrlBackend: String) {
         if (::database.isInitialized) return
         database = AcopioLecheDatabase(driverFactory.createDriver())
         this.connectivityObserver = connectivityObserver
+        NetworkConfig.baseUrl = baseUrlBackend
         autoSyncController.iniciar(applicationScope)
     }
 
@@ -96,13 +105,19 @@ object ServiceLocator {
     /** Reglas de negocio parametrizables (ver `ReglasNegocio`), únicas para toda la app. */
     val reglasNegocio: ReglasNegocio by lazy { ReglasNegocio() }
 
-    // --- Red y sincronización offline-first (piloto Fase 1: Proveedor) ---
-    // Ver docs/sincronizacion.md. Para replicar el patrón con Entrega/AnalisisCalidad/
+    // --- Red y sincronización offline-first (Proveedor: piloto Fase 1; Entrega: Fase 2, solo
+    // push) --- Ver docs/sincronizacion.md. Para replicar el patrón con AnalisisCalidad/
     // RutaAcopio/Liquidacion: agregar su `*Api` + `*SyncManager` acá y sumarlo a la lista de
     // `syncCoordinator`; nada más de esta capa necesita cambiar.
     private val httpClient by lazy { HttpClientFactory.create() }
     private val proveedorApi by lazy { ProveedorApi(httpClient) }
     val proveedorSyncManager: SincronizadorDeEntidad by lazy { ProveedorSyncManager(proveedorRepository, proveedorApi) }
-    val syncCoordinator: SyncCoordinator by lazy { SyncCoordinator(sincronizadores = listOf(proveedorSyncManager)) }
+    private val entregaApi by lazy { EntregaApi(httpClient) }
+    val entregaSyncManager: SincronizadorDeEntidad by lazy { EntregaSyncManager(entregaRepository, entregaApi) }
+
+    // Orden intencional: Entrega referencia proveedorId con FK en el backend, así que un
+    // proveedor recién creado offline debe llegar al servidor ANTES de que se intente subir
+    // cualquier entrega suya (si no, el PUT de la entrega fallaría por violación de FK).
+    val syncCoordinator: SyncCoordinator by lazy { SyncCoordinator(sincronizadores = listOf(proveedorSyncManager, entregaSyncManager)) }
     private val autoSyncController by lazy { AutoSyncController(connectivityObserver, syncCoordinator) }
 }

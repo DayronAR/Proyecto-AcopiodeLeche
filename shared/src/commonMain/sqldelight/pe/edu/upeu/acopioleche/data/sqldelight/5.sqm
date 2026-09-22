@@ -1,0 +1,12 @@
+-- Migración v5 -> v6. Agrega ProveedorEntity.errorSincronizacion: motivo del último intento de
+-- sincronización rechazado por el backend con un error de datos (4xx: validación, conflicto,
+-- FK) — ver ProveedorSyncManager. NULL para todas las filas existentes: hasta esta migración
+-- ProveedorSyncManager no distinguía error de datos de error transitorio (cualquier 4xx abortaba
+-- el ciclo completo sin marcar nada), así que no hay ningún error previo que reconstruir. Mismo
+-- patrón que 4.sqm (EntregaEntity.errorSincronizacion).
+--
+-- Este archivo es NUEVO -- no se edita 1.sqm/2.sqm/3.sqm/4.sqm. Ver la advertencia en esos
+-- archivos sobre por qué editar un .sqm ya publicado rompe la detección de versión en
+-- dispositivos que ya llegaron a esa versión de esquema.
+
+ALTER TABLE ProveedorEntity ADD COLUMN errorSincronizacion TEXT;

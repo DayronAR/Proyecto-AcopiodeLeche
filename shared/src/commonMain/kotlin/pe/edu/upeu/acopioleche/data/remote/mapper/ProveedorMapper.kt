@@ -18,6 +18,13 @@ fun ProveedorDto.toDomain(): Proveedor =
         activo = activo,
     )
 
+/**
+ * `actualizadoEn` del backend es SIEMPRE UTC (Laravel corre con `config('app.timezone') = UTC`),
+ * aunque el `LocalDateTime` resultante no lleve zona explícita en el tipo — quien compare este
+ * valor (`SqlProveedorRepository.aplicarCambioRemoto`/`aplicarEliminacionRemota`) debe hacerlo
+ * contra otro valor igualmente en UTC (ver `SqlProveedorRepository.ahora()`), nunca contra hora
+ * local del dispositivo.
+ */
 fun ProveedorDto.actualizadoEnLocalDateTime(): LocalDateTime = LocalDateTime.parse(actualizadoEn)
 
 fun Proveedor.toDto(actualizadoEn: LocalDateTime, eliminado: Boolean = false): ProveedorDto =

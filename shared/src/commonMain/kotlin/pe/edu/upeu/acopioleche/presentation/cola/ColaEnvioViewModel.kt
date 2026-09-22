@@ -13,12 +13,9 @@ import pe.edu.upeu.acopioleche.presentation.core.AppViewModel
 import pe.edu.upeu.acopioleche.presentation.core.aResumen
 
 /**
- * Hub de "Pendientes de envío" de la app. Hoy combina dos mecanismos de sincronización
- * distintos a propósito: el de Entrega es el simulador local pre-existente (marca todo como
- * enviado sin llamar a ningún backend, ver `EntregaRepository.sincronizarPendientes`), mientras
- * que el de Proveedor (piloto Fase 1, [syncCoordinator]) sí llama al backend Laravel de verdad
- * vía Ktor. Cuando Entrega pase por la misma capa de red (Fase 2), este ViewModel deja de
- * necesitar el caso especial y todo pasa por [syncCoordinator].
+ * Hub de "Pendientes de envío" de la app. Proveedor (piloto Fase 1) y Entrega (Fase 2, solo
+ * push) sincronizan por el mismo camino real contra el backend Laravel — ambos vía
+ * [syncCoordinator], sin ningún caso especial acá.
  */
 class ColaEnvioViewModel(
     scope: CoroutineScope,
@@ -35,11 +32,19 @@ class ColaEnvioViewModel(
             combine(
                 entregaRepository.observarEntregasDeHoy(),
                 entregaRepository.observarPendientesDeSincronizar(),
+                entregaRepository.observarConErrorDeSincronizacion(),
                 proveedorRepository.observarProveedores(),
                 proveedorRepository.observarPendientesDeSincronizar(),
-            ) { entregas, pendientes, proveedores, proveedoresPendientes ->
+            ) { entregas, pendientes, conError, proveedores, proveedoresPendientes ->
                 val pendientesIds = pendientes.map { it.id }.toSet()
-                val outbox = entregas.map { entrega -> entrega.aResumen(proveedores = proveedores, sincronizada = !pendientesIds.contains(entrega.id)) }
+                val erroresPorId = conError.associate { (entrega, motivo) -> entrega.id to motivo }
+                val outbox = entregas.map { entrega ->
+                    entrega.aResumen(
+                        proveedores = proveedores,
+                        sincronizada = !pendientesIds.contains(entrega.id) && !erroresPorId.containsKey(entrega.id),
+                        motivoError = erroresPorId[entrega.id],
+                    )
+                }
                 outbox to proveedoresPendientes.size
             }.collect { (outbox, proveedoresPendientes) ->
                 _uiState.value = _uiState.value.copy(outbox = outbox, proveedoresPendientes = proveedoresPendientes)
@@ -56,6 +61,18 @@ class ColaEnvioViewModel(
         if (enLinea) onSincronizarClick()
     }
 
+    /**
+     * Limpia el error de sincronización de una entrega puntual (ver
+     * [EntregaRepository.reintentarSincronizacion]) sin editarla — vuelve a
+     * `observarPendientesDeSincronizar()` y el próximo ciclo (manual o automático) la reintenta.
+     * No dispara sincronización por su cuenta: el usuario sigue usando "Sincronizar" para eso.
+     */
+    fun onReintentarClick(id: String) {
+        scope.launch {
+            entregaRepository.reintentarSincronizacion(id)
+        }
+    }
+
     fun onSincronizarClick() {
         if (!_uiState.value.enLinea) {
             _uiState.value = _uiState.value.copy(ultimoMensaje = "Sin conexión: la cola se enviará automáticamente")
@@ -67,13 +84,12 @@ class ColaEnvioViewModel(
         }
         scope.launch {
             _uiState.value = _uiState.value.copy(sincronizando = true, ultimoMensaje = null)
-            val enviados = entregaRepository.sincronizarPendientes()
             val resultados = syncCoordinator.sincronizarTodo()
             val errores = resultados.mapNotNull { it.error }
-            val enviadosProveedores = resultados.sumOf { it.enviados }
+            val enviados = resultados.sumOf { it.enviados }
             val mensaje = when {
                 errores.isNotEmpty() -> "Sin conexión con el servidor todavía (${errores.first()}). Se reintentará más tarde."
-                else -> "${enviados + enviadosProveedores} registro(s) enviados al servidor"
+                else -> "$enviados registro(s) enviados al servidor"
             }
             _uiState.value = _uiState.value.copy(sincronizando = false, ultimoMensaje = mensaje)
         }

@@ -104,7 +104,17 @@ fun ColaEnvioScreen(alVolver: () -> Unit) {
 
             item { SectionLabel(texto = "Outbox local") }
 
-            items(uiState.outbox) { entrega -> EntregaRow(entrega = entrega, mostrarAvatar = false) }
+            items(uiState.outbox) { entrega ->
+                EntregaRow(
+                    entrega = entrega,
+                    mostrarAvatar = false,
+                    alReintentar = if (entrega.motivoError != null) {
+                        { viewModel.onReintentarClick(entrega.id) }
+                    } else {
+                        null
+                    },
+                )
+            }
         }
     }
 }
