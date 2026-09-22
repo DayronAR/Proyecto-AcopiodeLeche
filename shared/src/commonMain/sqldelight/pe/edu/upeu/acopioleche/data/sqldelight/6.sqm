@@ -1,0 +1,11 @@
+-- Migración v6 -> v7. Agrega ProveedorEntity.latitud/longitud (Fase mapas): ubicación opcional
+-- del proveedor, capturada por GPS o tocando el mapa en el formulario (ver ProveedoresScreen).
+-- NULL para todas las filas existentes: ningún proveedor registrado antes de esta migración
+-- tiene ubicación, y no se le inventa una.
+--
+-- Este archivo es NUEVO -- no se edita 1.sqm/2.sqm/3.sqm/4.sqm/5.sqm. Ver la advertencia en esos
+-- archivos sobre por qué editar un .sqm ya publicado rompe la detección de versión en
+-- dispositivos que ya llegaron a esa versión de esquema.
+
+ALTER TABLE ProveedorEntity ADD COLUMN latitud REAL;
+ALTER TABLE ProveedorEntity ADD COLUMN longitud REAL;

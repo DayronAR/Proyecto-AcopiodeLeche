@@ -15,4 +15,10 @@ data class Proveedor(
     // Necesario para RN-11/RN-12 (Fase 4, RF-19): "retirar del padrón" necesita un estado que
     // impida nuevas entregas de ese proveedor. Mismo patrón que `CentroAcopio.activo`.
     val activo: Boolean = true,
+    // EXTENSIÓN PROPUESTA (mapas) — pendiente de validar con el interesado. Opcionales: un
+    // proveedor sigue siendo válido sin ubicación (registro manual, GPS denegado, etc.); nunca
+    // se exige para guardar. Todavía no viajan por /api/proveedores (ver ProveedorMapper) — la
+    // sincronización de ubicación queda fuera de esta fase a propósito.
+    val latitud: Double? = null,
+    val longitud: Double? = null,
 )

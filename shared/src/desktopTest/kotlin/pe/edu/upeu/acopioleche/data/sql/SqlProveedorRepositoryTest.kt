@@ -51,7 +51,7 @@ class SqlProveedorRepositoryTest {
         return SqlProveedorRepository(AcopioLecheDatabase(driver))
     }
 
-    private fun proveedor(id: String, nombre: String) = Proveedor(
+    private fun proveedor(id: String, nombre: String, latitud: Double? = null, longitud: Double? = null) = Proveedor(
         id = id,
         nombre = nombre,
         documento = "00000000",
@@ -60,6 +60,8 @@ class SqlProveedorRepositoryTest {
         entregaDirectaEnPlanta = false,
         numeroVacas = 1,
         calificacion = CalificacionProveedor.A,
+        latitud = latitud,
+        longitud = longitud,
     )
 
     @Test
@@ -113,4 +115,44 @@ class SqlProveedorRepositoryTest {
 
     /** Reinterpreta un `LocalDateTime` como si fuera un instante UTC, para poder restarlos. */
     private fun LocalDateTime.toInstantUtc() = this.toInstant(TimeZone.UTC)
+
+    // --- Ubicación (Fase mapas, ver 6.sqm) ---
+    // Estas pruebas corren contra el esquema completo creado por Schema.create(), que aplica
+    // 1.sqm..6.sqm en orden — si 6.sqm estuviera mal escrito (columna faltante, tipo incorrecto),
+    // Schema.create() fallaría antes de llegar a ejecutar el test.
+
+    @Test
+    fun `guardar persiste latitud y longitud y se recuperan intactas`() = runBlocking {
+        val repo = abrirRepositorio()
+
+        repo.guardar(proveedor(id = "P-910", nombre = "Con Ubicacion", latitud = -15.75, longitud = -69.95))
+
+        val guardado = repo.observarProveedores().first().single { it.id == "P-910" }
+        assertEquals(-15.75, guardado.latitud)
+        assertEquals(-69.95, guardado.longitud)
+    }
+
+    @Test
+    fun `un proveedor guardado sin ubicacion persiste latitud y longitud nulas`() = runBlocking {
+        val repo = abrirRepositorio()
+
+        repo.guardar(proveedor(id = "P-911", nombre = "Sin Ubicacion"))
+
+        val guardado = repo.observarProveedores().first().single { it.id == "P-911" }
+        assertEquals(null, guardado.latitud)
+        assertEquals(null, guardado.longitud)
+    }
+
+    @Test
+    fun `actualizar reemplaza la ubicacion de un proveedor existente`() = runBlocking {
+        val repo = abrirRepositorio()
+        repo.guardar(proveedor(id = "P-912", nombre = "Reubicado", latitud = -15.70, longitud = -69.90))
+
+        val actual = repo.observarProveedores().first().single { it.id == "P-912" }
+        repo.actualizar(actual.copy(latitud = -15.80, longitud = -70.00))
+
+        val actualizado = repo.observarProveedores().first().single { it.id == "P-912" }
+        assertEquals(-15.80, actualizado.latitud)
+        assertEquals(-70.00, actualizado.longitud)
+    }
 }

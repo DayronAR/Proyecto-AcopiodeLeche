@@ -146,6 +146,8 @@ class SqlProveedorRepository(
             pendingAction = accion?.name,
             updatedAt = actualizadoEn.toString(),
             deleted = 0L,
+            latitud = proveedor.latitud,
+            longitud = proveedor.longitud,
         )
     }
 
@@ -160,6 +162,8 @@ class SqlProveedorRepository(
             numeroVacas = numeroVacas.toInt(),
             calificacion = CalificacionProveedor.valueOf(calificacion),
             activo = activo != 0L,
+            latitud = latitud,
+            longitud = longitud,
         )
 
     // Función separada (no reutiliza ProveedorEntity.toDomain()): selectProveedoresConError()
@@ -178,6 +182,8 @@ class SqlProveedorRepository(
             numeroVacas = numeroVacas.toInt(),
             calificacion = CalificacionProveedor.valueOf(calificacion),
             activo = activo != 0L,
+            latitud = latitud,
+            longitud = longitud,
         )
 
     private fun seed(): List<Proveedor> =
