@@ -186,24 +186,30 @@ fun ProveedoresScreen() {
     }
 }
 
-/** Mapa con todos los proveedores que tienen coordenadas guardadas; tocar un marcador muestra su nombre. */
+/**
+ * Mapa con todos los proveedores que tienen coordenadas guardadas; tocar un marcador muestra su
+ * nombre. Si ninguno tiene coordenadas todavía, el mapa igual se muestra (vacío, sin marcadores)
+ * centrado en la región de Puno con zoom regional — ver el centro por defecto de [MapaOsmView] —
+ * en vez de un simple mensaje sin mapa.
+ */
 @Composable
 private fun MapaProveedores(proveedores: List<ProveedorConEntregas>, modifier: Modifier = Modifier) {
     val conUbicacion = proveedores.filter { it.latitud != null && it.longitud != null }
 
-    if (conUbicacion.isEmpty()) {
-        EstadoVacio(
-            mensaje = "Ningún proveedor tiene coordenadas guardadas todavía. Edítalos y usa el mapa o 'Usar mi ubicación' para agregarlas.",
-            modifier = modifier,
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (conUbicacion.isEmpty()) {
+            Text(
+                text = "Ningún proveedor tiene coordenadas guardadas todavía. Edítalos y usa el mapa o 'Usar mi ubicación' para agregarlas.",
+                color = TextoSecundario,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        MapaOsmView(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            puntos = conUbicacion.map { p -> PuntoMapa(id = p.id, etiqueta = p.nombre, latitud = p.latitud!!, longitud = p.longitud!!) },
+            ajustarVistaATodosLosPuntos = true,
         )
-        return
     }
-
-    MapaOsmView(
-        modifier = modifier.fillMaxWidth(),
-        puntos = conUbicacion.map { p -> PuntoMapa(id = p.id, etiqueta = p.nombre, latitud = p.latitud!!, longitud = p.longitud!!) },
-        ajustarVistaATodosLosPuntos = true,
-    )
 }
 
 @Composable
