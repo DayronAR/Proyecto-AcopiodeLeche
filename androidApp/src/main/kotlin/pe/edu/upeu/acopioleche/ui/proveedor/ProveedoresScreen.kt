@@ -44,6 +44,7 @@ import pe.edu.upeu.acopioleche.domain.model.CalificacionProveedor
 import pe.edu.upeu.acopioleche.domain.model.Proveedor
 import pe.edu.upeu.acopioleche.domain.model.Sector
 import pe.edu.upeu.acopioleche.domain.service.GeneradorId
+import pe.edu.upeu.acopioleche.domain.service.redondearCoordenada
 import pe.edu.upeu.acopioleche.presentation.core.UiState
 import pe.edu.upeu.acopioleche.presentation.proveedor.ProveedorConEntregas
 import pe.edu.upeu.acopioleche.presentation.proveedor.ProveedoresUiState
@@ -364,6 +365,37 @@ private fun ProveedorFormDialog(
                         error = "Ingresa el nombre del proveedor"
                         return@Button
                     }
+
+                    val latitudIngresada = latitudTexto.trim()
+                    val longitudIngresada = longitudTexto.trim()
+                    var latitudAGuardar: Double? = null
+                    var longitudAGuardar: Double? = null
+                    // Sin coordenadas (ambas vacías) es válido: el mapa nunca bloquea el guardado.
+                    // Con alguna presente, deben ser números válidos y dentro de rango — sino se
+                    // avisa y NO se guarda, para no persistir un punto sin sentido.
+                    if (latitudIngresada.isNotEmpty() || longitudIngresada.isNotEmpty()) {
+                        val lat = latitudIngresada.toDoubleOrNull()
+                        val lng = longitudIngresada.toDoubleOrNull()
+                        when {
+                            lat == null || lng == null -> {
+                                error = "Latitud y longitud deben ser números válidos, o dejarlas vacías"
+                                return@Button
+                            }
+                            lat < -90.0 || lat > 90.0 -> {
+                                error = "La latitud debe estar entre -90 y 90"
+                                return@Button
+                            }
+                            lng < -180.0 || lng > 180.0 -> {
+                                error = "La longitud debe estar entre -180 y 180"
+                                return@Button
+                            }
+                            else -> {
+                                latitudAGuardar = redondearCoordenada(lat)
+                                longitudAGuardar = redondearCoordenada(lng)
+                            }
+                        }
+                    }
+
                     val vacas = numeroVacasTexto.toIntOrNull() ?: 1
                     val idGenerado = proveedor?.id ?: GeneradorId.nuevo()
                     val objeto = Proveedor(
@@ -376,8 +408,8 @@ private fun ProveedorFormDialog(
                         numeroVacas = vacas,
                         calificacion = proveedor?.calificacion ?: CalificacionProveedor.A,
                         activo = activo,
-                        latitud = latitudTexto.toDoubleOrNull(),
-                        longitud = longitudTexto.toDoubleOrNull(),
+                        latitud = latitudAGuardar,
+                        longitud = longitudAGuardar,
                     )
                     alGuardar(objeto)
                 },
