@@ -89,5 +89,9 @@ dependencies {
     // proceso muera — WorkManager, no un simple coroutine/timer en memoria.
     implementation(libs.androidx.work.runtime.ktx)
 
+    // OCR del ticket de lactoescan (Fase 4): modelo Latin embebido en el APK, no el artefacto de
+    // Play Services que descarga el modelo la primera vez — funciona offline desde el inicio.
+    implementation(libs.mlkit.text.recognition)
+
     testImplementation("junit:junit:4.13.2")
 }

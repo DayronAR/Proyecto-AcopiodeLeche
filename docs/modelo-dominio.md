@@ -101,6 +101,9 @@ Entidades de datos (`data class`): `Proveedor`, `Acopiador`, `CentroAcopio`, `En
 - **Análisis en Campo (RN-25)**: El análisis de calidad se realiza durante la recepción en campo mediante un equipo portátil LactoScan.
 - **Criterio de Selección de Muestras (RN-24)**: Se modeló `criterioSeleccion: CriterioAnalisis` (`PROGRAMADO`, `ALEATORIO`, `HISTORIAL_ALERTA`, `MANUAL`) puesto que no todas las entregas requieren análisis obligatorio, priorizando productores con alertas previas.
 - **Captura por OCR e Ingreso Manual (RF-29)**: Se etiquetó la opción en la UI como *"📷 Simular escaneo de ticket (DEMO)"*. La integración con un motor OCR real está pendiente y actualmente utiliza precarga de ticket impreso de ejemplo. El ingreso manual de los 7 parámetros permanece siempre visible y editable debajo.
+
+  > **Superado por la Fase 4 (correcciones)**: el OCR ahora es real (cámara + ML Kit on-device),
+  > no una simulación. Ver la sección 9 más abajo. Esta entrada queda como registro histórico.
 - **Verificación de Firma del Productor (RN-26)**: Registrado la conformidad del productor mediante `firmaProductorPresente: Boolean` para el comprobante físico/digital firmado en campo.
 
 ## 8. Cambios de la Fase E — Cuenta del productor (RF-38, RF-35, RF-37, RN-28, RN-29)
@@ -133,3 +136,38 @@ Entidades de datos (`data class`): `Proveedor`, `Acopiador`, `CentroAcopio`, `En
   - Modela `InsumoLacteo(id, nombreInsumo, cantidad, unidadMedida, fechaIngreso)`.
   - Permite crear, editar y eliminar insumos para el procesamiento (ej. Cuajo líquido, Sal, Cultivos lácticos) en `InsumoLacteoEntity`.
 - **Alcance Mínimo Respetado**: NO se implementó control de stock automatizado, recetas de conversión, costeo ni trazabilidad lote-a-lote, respondiendo al alcance mínimo solicitado para esta etapa exploratoria.
+
+## 11. Fase 4 (correcciones) — OCR real del ticket de lactoescan
+
+Reemplaza el botón "Simular escaneo de ticket (DEMO)" (sección 7) por un flujo real de punta a
+punta: cámara → OCR on-device → parseo a los 7 campos → confirmación/edición manual → validación
+de rango visual → guardar.
+
+- **Captura**: `RegistrarAnalisisScreen` pide permiso de cámara en tiempo de ejecución
+  (`ActivityResultContracts.RequestPermission`) y usa `TakePicture()` + un Uri de `FileProvider`
+  (`androidApp/src/main/res/xml/file_paths.xml`, caché interno) para obtener una foto de
+  resolución completa del ticket — necesaria para que el OCR pueda leer números pequeños
+  impresos, a diferencia de un thumbnail de baja resolución.
+- **Reconocimiento de texto**: ML Kit Text Recognition (`com.google.mlkit:text-recognition`, no
+  el artefacto de Play Services) — el modelo Latin va embebido en el APK, funciona sin conexión
+  desde la primera apertura (clave para la conectividad limitada del contexto rural). Ver
+  `androidApp/.../ocr/TicketOcrHelper.kt`.
+- **Parseo a los 7 campos**: `LecturaLactoescanOcrParser` (shared, KMP puro, con tests) busca
+  líneas "etiqueta: número" con variantes de palabras clave en español (con/sin acentos,
+  mayúsculas). **TODO explícito**: no hay una muestra real del ticket que imprime el lactoescan
+  de planta — los patrones son un best-effort genérico, hay que ajustarlos con un ticket real.
+- **Confirmación y edición obligatoria (RF-29)**: el parser solo llena los campos que reconoció
+  con confianza (`RegistrarAnalisisViewModel.aplicarLecturaOcr`); el resto queda vacío para
+  completar a mano, y absolutamente todos los campos —incluidos los leídos por OCR— quedan
+  editables antes de "Guardar y evaluar análisis". Si el parser encontró menos de 7 valores, se
+  avisa explícitamente cuántos faltan.
+- **Validación de rango en vivo**: cada uno de los 7 campos muestra una advertencia en rojo si el
+  valor queda fuera de `EvaluadorCalidad.RangosPermitidos` (los mismos rangos que ya usaba la
+  clasificación automática al guardar, sección 7 — `RangosPermitidos` también tiene un TODO
+  heredado: son valores de ejemplo, no confirmados con el interesado/laboratorio) — antes esta
+  clasificación solo se veía después de guardar, ahora se ve mientras se revisa/edita. El caso de
+  "agua añadida" es distinto: el único valor normal es 0, cualquier otro es indicio de
+  adulteración (RF-13), no un simple fuera de rango — se etiqueta como tal.
+- **Sin cámara / permiso denegado**: el ingreso manual nunca se bloquea; `uses-feature
+  android:required="false"` en el manifest para no impedir instalar en un dispositivo sin
+  cámara.

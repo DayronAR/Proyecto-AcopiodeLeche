@@ -29,6 +29,7 @@ import pe.edu.upeu.acopioleche.domain.repository.SancionRepository
 import pe.edu.upeu.acopioleche.domain.service.CicloSemanal
 import pe.edu.upeu.acopioleche.domain.service.EvaluadorCalidad
 import pe.edu.upeu.acopioleche.domain.service.GeneradorNotificaciones
+import pe.edu.upeu.acopioleche.domain.service.LecturaLactoescanOcrResultado
 import pe.edu.upeu.acopioleche.domain.service.MotorSanciones
 import pe.edu.upeu.acopioleche.domain.service.ReglasNegocio
 import pe.edu.upeu.acopioleche.presentation.core.AppViewModel
@@ -79,18 +80,36 @@ class RegistrarAnalisisViewModel(
         _uiState.value = _uiState.value.copy(firmaProductorPresente = presente)
     }
 
-    fun simularEscaneoOCRTicket() {
-        _uiState.value = _uiState.value.copy(
-            densidadTexto = "1.031",
-            grasaTexto = "3.5",
-            proteinaTexto = "3.2",
-            lactosaTexto = "4.6",
-            temperaturaTexto = "4.0",
-            phTexto = "6.6",
-            porcentajeAguaTexto = "0.0",
+    /**
+     * Aplica lo que el parser de OCR (`LecturaLactoescanOcrParser`, ejecutado del lado de la UI
+     * de Android junto con el reconocimiento de texto) pudo leer del ticket. Solo llena los
+     * campos que el parser encontró con confianza — el resto queda como estaba, para que el
+     * usuario los complete a mano; siempre queda todo editable antes de guardar (RF-29).
+     */
+    fun aplicarLecturaOcr(resultado: LecturaLactoescanOcrResultado) {
+        val estado = _uiState.value
+        _uiState.value = estado.copy(
+            densidadTexto = resultado.densidad?.toString() ?: estado.densidadTexto,
+            grasaTexto = resultado.grasa?.toString() ?: estado.grasaTexto,
+            proteinaTexto = resultado.proteina?.toString() ?: estado.proteinaTexto,
+            lactosaTexto = resultado.lactosa?.toString() ?: estado.lactosaTexto,
+            temperaturaTexto = resultado.temperatura?.toString() ?: estado.temperaturaTexto,
+            phTexto = resultado.ph?.toString() ?: estado.phTexto,
+            porcentajeAguaTexto = resultado.porcentajeAguaAnadida?.toString() ?: estado.porcentajeAguaTexto,
             origenDato = OrigenDatoAnalisis.OCR_COMPROBANTE,
-            mensajeError = null,
+            mensajeError = if (resultado.camposEncontrados < 7) {
+                "El escaneo leyó ${resultado.camposEncontrados} de 7 valores. Revisa y completa el resto antes de guardar."
+            } else {
+                null
+            },
         )
+    }
+
+    /** La captura de cámara y el reconocimiento de texto viven en la UI de Android (no son
+     * multiplataforma); esto solo deja constancia del error para que el usuario la vea y siga
+     * con el ingreso manual, que nunca se bloquea. */
+    fun onOcrError(mensaje: String) {
+        _uiState.value = _uiState.value.copy(mensajeError = mensaje)
     }
 
     private fun actualizarCampo(transformar: RegistrarAnalisisUiState.() -> RegistrarAnalisisUiState) {

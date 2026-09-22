@@ -15,6 +15,7 @@ osmdroid = "6.1.20"
 playServicesLocation = "21.3.0"
 securityCrypto = "1.1.0-alpha06"
 workRuntime = "2.10.0"
+mlkitTextRecognition = "16.0.1"
 
 compileSdk = "37"
 targetSdk = "37"
@@ -46,6 +47,10 @@ osmdroid-android = { module = "org.osmdroid:osmdroid-android", version.ref = "os
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "workRuntime" }
+
+# Modelo Latin embebido en el APK (no el artefacto de Play Services, que descarga el modelo la
+# primera vez): funciona offline desde la primera apertura, clave para conectividad limitada.
+mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitTextRecognition" }
 
 [plugins]
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

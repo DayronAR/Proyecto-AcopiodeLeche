@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Fotos temporales del ticket de lactoescan (RegistrarAnalisisScreen), cache interno de la
+         app: no necesitan sobrevivir más allá del proceso de OCR ni ser visibles en Archivos. -->
+    <cache-path name="tickets_ocr" path="tickets-ocr/" />
+</paths>
